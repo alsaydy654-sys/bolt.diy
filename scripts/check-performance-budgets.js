@@ -1,19 +1,55 @@
 /**
  * Performance Budget Checker
- * Enforces CI ratchets - budgets can only go down, never up
+ * Compares measured metrics from a JSON file against the committed budgets.
  */
 
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const TOLERANCE = 0.02; // 2% tolerance for measurement noise
 
-function loadBudgets() {
-  const budgetPath = join(process.cwd(), '.performance-budgets.json');
+export function loadBudgets(
+  budgetPath = resolve(process.cwd(), '.performance-budgets.json'),
+) {
   return JSON.parse(readFileSync(budgetPath, 'utf-8'));
 }
 
-function checkBudget(category, name, actual, budget, unit) {
+export function loadMetrics(metricsPath) {
+  const parsed = JSON.parse(readFileSync(metricsPath, 'utf-8'));
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Metrics file must contain a JSON object');
+  }
+
+  return parsed;
+}
+
+export function checkBudget(category, name, actual, budget, unit) {
+  if (!Number.isFinite(actual) || actual < 0) {
+    return {
+      passed: false,
+      category,
+      name,
+      actual,
+      budget,
+      unit,
+      message: `❌ ${category}/${name}: metric must be a finite non-negative number`,
+    };
+  }
+
+  if (!Number.isFinite(budget) || budget <= 0) {
+    return {
+      passed: false,
+      category,
+      name,
+      actual,
+      budget,
+      unit,
+      message: `❌ ${category}/${name}: budget must be a finite positive number`,
+    };
+  }
+
   const tolerance = budget * TOLERANCE;
   const threshold = budget + tolerance;
 
@@ -31,7 +67,6 @@ function checkBudget(category, name, actual, budget, unit) {
   }
 
   if (actual < budget * 0.9) {
-    // Actual is 10% better - suggest updating the budget
     return {
       passed: true,
       category,
@@ -55,45 +90,61 @@ function checkBudget(category, name, actual, budget, unit) {
   };
 }
 
-function generateReport(results) {
-  const failures = results.filter((r) => !r.passed);
-  const improvements = results.filter((r) => r.passed && r.improvement);
+export function generateReport(results, logger = console) {
+  const failures = results.filter((result) => !result.passed);
+  const improvements = results.filter((result) => result.passed && result.improvement);
 
-  console.log('\n=== Performance Budget Report ===\n');
+  logger.log('\\n=== Performance Budget Report ===\\n');
 
   if (failures.length > 0) {
-    console.log('FAILURES:');
-    failures.forEach((f) => console.log(f.message));
-    console.log('');
+    logger.log('FAILURES:');
+    failures.forEach((failure) => logger.log(failure.message));
+    logger.log('');
   }
 
   if (improvements.length > 0) {
-    console.log('IMPROVEMENTS (Consider updating budgets):');
-    improvements.forEach((i) => console.log(i.message));
-    console.log('');
+    logger.log('IMPROVEMENTS (Consider updating budgets):');
+    improvements.forEach((improvement) => logger.log(improvement.message));
+    logger.log('');
   }
 
-  console.log('SUMMARY:');
-  console.log(`Total checks: ${results.length}`);
-  console.log(`Passed: ${results.filter((r) => r.passed).length}`);
-  console.log(`Failed: ${failures.length}`);
-  console.log(`Improvements: ${improvements.length}`);
+  logger.log('SUMMARY:');
+  logger.log(`Total checks: ${results.length}`);
+  logger.log(`Passed: ${results.filter((result) => result.passed).length}`);
+  logger.log(`Failed: ${failures.length}`);
+  logger.log(`Improvements: ${improvements.length}`);
 
   return failures.length === 0;
 }
 
-// Example usage - this would be called with actual metrics from tests
-function runBudgetCheck(metrics) {
-  const budgets = loadBudgets();
+export function runBudgetCheck(
+  metrics,
+  { budgets = loadBudgets(), logger = console } = {},
+) {
   const results = [];
 
-  // Check each metric against its budget
   Object.entries(metrics).forEach(([category, categoryMetrics]) => {
+    if (
+      !categoryMetrics ||
+      typeof categoryMetrics !== 'object' ||
+      Array.isArray(categoryMetrics)
+    ) {
+      results.push({
+        passed: false,
+        category,
+        name: '*',
+        actual: categoryMetrics,
+        budget: null,
+        unit: '',
+        message: `❌ ${category}: metrics must be a JSON object`,
+      });
+      return;
+    }
+
     Object.entries(categoryMetrics).forEach(([name, actual]) => {
-      const budgetEntry = budgets.budgets[category]?.[name];
-      if (budgetEntry) {
-        results.push(checkBudget(category, name, actual, budgetEntry.budget, budgetEntry.unit));
-      } else {
+      const budgetEntry = budgets.budgets?.[category]?.[name];
+
+      if (!budgetEntry) {
         results.push({
           passed: false,
           category,
@@ -103,36 +154,42 @@ function runBudgetCheck(metrics) {
           unit: '',
           message: `❌ ${category}/${name}: no matching performance budget found`,
         });
+        return;
       }
+
+      results.push(
+        checkBudget(category, name, actual, budgetEntry.budget, budgetEntry.unit),
+      );
     });
   });
 
-  const success = generateReport(results);
-  process.exit(success ? 0 : 1);
+  return generateReport(results, logger);
 }
 
-// Export for use in tests
-export { loadBudgets, checkBudget, generateReport, runBudgetCheck };
+function main(args = process.argv.slice(2)) {
+  const [metricsPath, ...extraArgs] = args;
 
-// CLI usage
-if (import.meta.url === `file://${process.argv[1]}`) {
-  console.log('Performance Budget Checker');
-  console.log('Usage: node scripts/check-performance-budgets.js <metrics.json>');
-  console.log('');
-  console.log('Or run with example data:');
+  if (!metricsPath || extraArgs.length > 0) {
+    console.error(
+      'Usage: node scripts/check-performance-budgets.js <metrics.json>',
+    );
+    process.exitCode = 2;
+    return;
+  }
 
-  // Example metrics (in a real scenario, these come from test runs)
-  const exampleMetrics = {
-    'core-journeys': {
-      'composer-typeable': 95, // Better than budget!
-      'message-first-token': 280,
-      'project-load': 720,
-    },
-    'component-performance': {
-      'code-block-render': 105, // Slightly over budget
-      'message-render': 45,
-    },
-  };
+  try {
+    const metrics = loadMetrics(resolve(metricsPath));
+    const success = runBudgetCheck(metrics);
+    process.exitCode = success ? 0 : 1;
+  } catch (error) {
+    console.error(`Performance budget check failed: ${error.message}`);
+    process.exitCode = 2;
+  }
+}
 
-  runBudgetCheck(exampleMetrics);
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+  main();
 }
