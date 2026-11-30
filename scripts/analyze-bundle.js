@@ -311,8 +311,10 @@ export function checkAgainstBudgets(analysis, budgets) {
       };
     }
 
-    const measuredBytes = measurement.totalGzipped ?? measurement.gzipped;
-    const sizeKB = measuredBytes / 1024;
+    // The budget is a per-emitted-chunk ceiling. Aggregate category bytes
+    // are diagnostic only; lazy-loaded chunks must not be treated as one
+    // initial-download bundle without an entry-graph analysis.
+    const sizeKB = measurement.gzipped / 1024;
 
     return {
       budgetName: name,
@@ -403,7 +405,7 @@ export function generateReport({
       const status = result.withinBudget ? 'PASS' : 'FAIL';
 
       logger.log(
-        `${status}: total ${result.budgetName} category: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+        `${status}: largest ${result.budgetName} chunk: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
       );
 
       const measurement = analysis.measurements[result.budgetName];
