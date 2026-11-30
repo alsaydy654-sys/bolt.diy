@@ -398,6 +398,9 @@ describe('Manifest-Based Bundle Analyzer', () => {
 
   it('reads the preserved client manifest from the build root by default', () => {
     const dir = createTempDir();
+    const buildDir = join(dir, 'client');
+    mkdirSync(buildDir, { recursive: true });
+    const metadataFile = join(dir, 'bundle-analysis.json');
     const manifest = {
       'app/entry.client.tsx': {
         file: 'assets/entry.js',
@@ -407,13 +410,13 @@ describe('Manifest-Based Bundle Analyzer', () => {
       '_react.js': { file: 'assets/react.js', name: 'react' },
       '_webcontainer.js': { file: 'assets/webcontainer.js', name: 'webcontainer' },
     };
-    writeBundle(dir, 'assets/entry.js');
-    writeBundle(dir, 'assets/react.js');
-    writeBundle(dir, 'assets/webcontainer.js');
-    mkdirSync(join(dir, '.vite'), { recursive: true });
-    writeFileSync(join(dir, '.vite', 'manifest.json'), JSON.stringify(manifest));
+    writeBundle(buildDir, 'assets/entry.js');
+    writeBundle(buildDir, 'assets/react.js');
+    writeBundle(buildDir, 'assets/webcontainer.js');
+    mkdirSync(join(buildDir, '.vite'), { recursive: true });
+    writeFileSync(join(buildDir, '.vite', 'manifest.json'), JSON.stringify(manifest));
     writeFileSync(
-      join(dir, '..', 'bundle-analysis.json'),
+      metadataFile,
       JSON.stringify({
         version: 1,
         chunks: [
@@ -428,8 +431,8 @@ describe('Manifest-Based Bundle Analyzer', () => {
     const logger = { log: vi.fn(), error: vi.fn() };
 
     const report = generateReport({
-      buildDir: dir,
-      metadataFile: join(dir, '..', 'bundle-analysis.json'),
+      buildDir,
+      metadataFile,
       budgetsFile,
       logger,
     });
