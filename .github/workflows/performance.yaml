@@ -58,13 +58,13 @@ jobs:
 
       - name: Verify preserved client manifest
         run: |
-          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/client/.vite/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/analysis/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
 
       - name: Verify chunk module metadata
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
-          const path = 'build/bundle-analysis.json';
+          const path = 'build/analysis/bundle-analysis.json';
           const metadata = JSON.parse(readFileSync(path, 'utf8'));
           if (metadata.version !== 1 || !Array.isArray(metadata.chunks) || metadata.chunks.length === 0) {
             throw new Error('Chunk module metadata is missing or invalid');
