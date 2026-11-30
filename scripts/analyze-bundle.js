@@ -218,8 +218,10 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       }
     }
 
-    const containsWebContainer = moduleIds.some((id) =>
-      /(?:^|\\/)node_modules\\/(?:\\.pnpm\\/[^/]+\\/node_modules\\/)?@webcontainer\\/api(?:\\/|$)/i.test(id),
+    const containsWebContainer = moduleIds.some(
+      (id) =>
+        id.includes('/node_modules/') &&
+        id.toLowerCase().includes('/@webcontainer/api/'),
     );
     const containsOnlyDependencies = moduleIds.every((id) =>
       id.includes('/node_modules/'),
