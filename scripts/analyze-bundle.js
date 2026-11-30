@@ -173,6 +173,7 @@ export function analyzeBundleMetadata(metadata, buildDir) {
   );
   const assignedFiles = new Map();
   const manifestJavaScriptFiles = [];
+  const webcontainerModuleIds = new Set();
 
   for (const chunk of metadata.chunks) {
     if (!chunk || !isJavaScriptFile(chunk.fileName)) {
@@ -211,8 +212,14 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       id.split(String.fromCharCode(92)).join('/'),
     );
 
+    for (const id of moduleIds) {
+      if (id.toLowerCase().includes('webcontainer')) {
+        webcontainerModuleIds.add(id);
+      }
+    }
+
     const containsWebContainer = moduleIds.some((id) =>
-      id.includes('/node_modules/@webcontainer/api/'),
+      /(?:^|\\/)node_modules\\/(?:\\.pnpm\\/[^/]+\\/node_modules\\/)?@webcontainer\\/api(?:\\/|$)/i.test(id),
     );
     const containsOnlyDependencies = moduleIds.every((id) =>
       id.includes('/node_modules/'),
@@ -264,6 +271,7 @@ export function analyzeBundleMetadata(metadata, buildDir) {
     unmatchedBundles: [],
     manifestJavaScriptFiles,
     classifiedChunkCount: assignedFiles.size,
+    webcontainerModuleIds: [...webcontainerModuleIds].slice(0, 20),
   };
 }
 
@@ -420,6 +428,10 @@ export function generateReport({
     logger.log(
       `Unclassified files: ${analysis.unmatchedBundles.length}`,
     );
+
+    if (!analysis.measurements['webcontainer-api']) {
+      logger.error('WebContainer module ID diagnostics:', analysis.webcontainerModuleIds);
+    }
 
     if (compliance.success) {
       logger.log('\nAll required bundle budgets were measured and passed.');
