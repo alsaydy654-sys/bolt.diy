@@ -195,12 +195,14 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       throw new Error(`Bundle appears more than once: ${chunk.fileName}`);
     }
 
-    const moduleIds = chunk.modules.map((id) => String(id).replaceAll('\\\\', '/'));
+    const moduleIds = chunk.modules.map((id) =>
+      String(id).split(String.fromCharCode(92)).join('/'),
+    );
     const containsWebContainer = moduleIds.some((id) =>
-      /(?:^|\\/)node_modules\\/(?:\\.pnpm\\/[^/]+\\/node_modules\\/)?@webcontainer\\/api\\//i.test(id),
+      id.includes('/node_modules/@webcontainer/api/'),
     );
     const containsOnlyDependencies = moduleIds.every((id) =>
-      /(?:^|\\/)node_modules\\//i.test(id),
+      id.includes('/node_modules/'),
     );
 
     const category = containsWebContainer
