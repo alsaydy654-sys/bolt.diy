@@ -57,6 +57,22 @@ jobs:
         run: |
           node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/client/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
 
+      - name: Inspect client manifest entry schema
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const path = 'build/client/manifest.json';
+          const manifest = JSON.parse(readFileSync(path, 'utf8'));
+          const entries = Object.entries(manifest);
+          const withEntryFlag = entries.filter(([, value]) => Object.hasOwn(value, 'isEntry'));
+          const entryFlags = entries.filter(([, value]) => value.isEntry === true);
+          console.log('Manifest total entries:', entries.length);
+          console.log('Entries with isEntry field:', withEntryFlag.length);
+          console.log('Entries marked isEntry=true:', entryFlags.length);
+          console.log('First 12 manifest records:', JSON.stringify(entries.slice(0, 12), null, 2));
+          console.log('Likely app entry records:', JSON.stringify(entries.filter(([key, value]) => /entry\.client|root|index/i.test(key + ' ' + (value.name ?? '') + ' ' + (value.src ?? ''))).slice(0, 20), null, 2));
+          NODE
+
       - name: Analyze bundle sizes
         run: pnpm run perf:analyze
         id: bundle-analysis
