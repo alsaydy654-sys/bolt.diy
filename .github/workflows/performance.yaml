@@ -58,7 +58,7 @@ jobs:
 
       - name: Verify preserved client manifest
         run: |
-          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/analysis/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/client/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
 
       - name: Verify chunk module metadata
         run: |
