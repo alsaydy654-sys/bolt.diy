@@ -257,6 +257,27 @@ describe('Manifest-Based Bundle Analyzer', () => {
     expect(result.success).toBe(false);
   });
 
+  it('reads the preserved client manifest from the build root by default', () => {
+    const dir = createTempDir();
+    const manifest = {
+      'app/entry.client.tsx': {
+        file: 'assets/entry.js',
+        name: 'entry',
+        isEntry: true,
+      },
+    };
+    writeBundle(dir, 'assets/entry.js');
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+    const budgetsFile = join(dir, 'budgets.json');
+    writeFileSync(budgetsFile, JSON.stringify(createBudgets()));
+    const logger = { log: vi.fn(), error: vi.fn() };
+
+    const report = generateReport({ buildDir: dir, budgetsFile, logger });
+
+    expect(report.error).toBeUndefined();
+    expect(report.manifestJavaScriptFiles).toEqual(['assets/entry.js']);
+  });
+
   it('fails when the Vite manifest is missing', () => {
     const dir = createTempDir();
     const logger = { log: vi.fn(), error: vi.fn() };
