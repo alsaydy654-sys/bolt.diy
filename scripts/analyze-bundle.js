@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const BUILD_DIR = join(process.cwd(), 'build', 'client');
-const MANIFEST_FILE = join(process.cwd(), 'build', 'analysis', 'manifest.json');
+const MANIFEST_FILE = join(BUILD_DIR, 'manifest.json');
 const BUDGETS_FILE = join(process.cwd(), '.performance-budgets.json');
 
 const REQUIRED_BUDGETS = [
@@ -344,7 +344,7 @@ export function checkAgainstBudgets(analysis, budgets) {
 
 export function generateReport({
   buildDir = BUILD_DIR,
-  manifestFile = join(process.cwd(), 'build', 'analysis', 'manifest.json'),
+  manifestFile = join(buildDir, 'manifest.json'),
   metadataFile = join(process.cwd(), 'build', 'analysis', 'bundle-analysis.json'),
   budgetsFile = BUDGETS_FILE,
   logger = console,
