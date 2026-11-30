@@ -315,8 +315,8 @@ describe('Instruction Count Benchmarks', () => {
   });
 
   it('avoids megamorphic dictionary lookups', () => {
-    // This test ensures we don't do redundant lookups
-    // Claude.dev found 48% instruction reduction by eliminating duplicate ID lookups
+    // This test ensures we don't do redundant lookups.
+    // Warm up the JIT and use a median to reduce single-sample runner/GC noise.
 
     const messages = Array.from({ length: 1000 }, (_, i) => ({
       id: `msg-${i}`,
@@ -324,23 +324,32 @@ describe('Instruction Count Benchmarks', () => {
       timestamp: Date.now(),
     }));
 
-    const start = performance.now();
+    const mapMessages = () =>
+      messages.map((msg) => {
+        const id = msg.id; // Cache the ID
+        return {
+          id,
+          content: msg.content,
+          time: msg.timestamp,
+        };
+      });
 
-    // Good: Single lookup per message
-    const result = messages.map((msg) => {
-      const id = msg.id; // Cache the ID
-      return {
-        id,
-        content: msg.content,
-        time: msg.timestamp,
-      };
-    });
+    // JIT warm-up; discard this result from measurement.
+    mapMessages();
 
-    const end = performance.now();
-    const duration = end - start;
+    const samples = [];
+    let result;
+    for (let sample = 0; sample < 7; sample += 1) {
+      const start = performance.now();
+      result = mapMessages();
+      samples.push(performance.now() - start);
+    }
 
-    expect(duration).toBeLessThan(5);
+    samples.sort((a, b) => a - b);
+    const median = samples[Math.floor(samples.length / 2)];
+
+    expect(median).toBeLessThan(5);
     expect(result.length).toBe(1000);
-    console.log(`✓ Optimized lookups (1000 items): ${duration.toFixed(2)}ms`);
+    console.log(`✓ Optimized lookups (1000 items): median ${median.toFixed(2)}ms`);
   });
 });
