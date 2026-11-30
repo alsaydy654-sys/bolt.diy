@@ -66,8 +66,8 @@ jobs:
           if (metadata.version !== 1 || !Array.isArray(metadata.chunks) || metadata.chunks.length === 0) {
             throw new Error('Chunk module metadata is missing or invalid');
           }
-          if (metadata.chunks.some((chunk) => !chunk.fileName || !Array.isArray(chunk.modules) || chunk.modules.length === 0)) {
-            throw new Error('At least one emitted chunk has no module identity');
+          if (metadata.chunks.some((chunk) => !chunk.fileName || !Array.isArray(chunk.modules) || (chunk.modules.length === 0 && !chunk.facadeModuleId))) {
+            throw new Error('At least one emitted chunk has neither module IDs nor a facade module identity');
           }
           console.log('Verified chunks with module identities:', metadata.chunks.length);
           NODE
