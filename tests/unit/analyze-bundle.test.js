@@ -5,7 +5,12 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { analyzeManifest, checkAgainstBudgets, generateReport } from '../../scripts/analyze-bundle.js';
+import {
+  analyzeBundleMetadata,
+  analyzeManifest,
+  checkAgainstBudgets,
+  generateReport,
+} from '../../scripts/analyze-bundle.js';
 
 const REQUIRED_BUDGETS = {
   'main-bundle': { budget: 500, unit: 'kb' },
@@ -257,6 +262,75 @@ describe('Manifest-Based Bundle Analyzer', () => {
     expect(result.success).toBe(false);
   });
 
+  it('classifies every output chunk using its actual module IDs', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/entry.js', 'application entry');
+    writeBundle(dir, 'assets/react.js', 'react vendor');
+    writeBundle(dir, 'assets/webcontainer.js', 'webcontainer api');
+    writeBundle(dir, 'assets/route.js', 'application route');
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [
+          {
+            fileName: 'assets/entry.js',
+            modules: ['/workspace/app/entry.client.tsx'],
+          },
+          {
+            fileName: 'assets/react.js',
+            modules: ['/workspace/node_modules/react/index.js'],
+          },
+          {
+            fileName: 'assets/webcontainer.js',
+            modules: ['/workspace/node_modules/.pnpm/@webcontainer+api/node_modules/@webcontainer/api/index.js'],
+          },
+          {
+            fileName: 'assets/route.js',
+            modules: ['/workspace/app/routes/home.tsx'],
+          },
+        ],
+      },
+      dir,
+    );
+
+    expect(result.measurements['main-bundle'].bundle).toContain('assets/entry.js');
+    expect(result.measurements['main-bundle'].bundle).toContain('assets/route.js');
+    expect(result.measurements['vendor-bundle'].bundle).toBe('assets/react.js');
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/webcontainer.js');
+    expect(result.classifiedChunkCount).toBe(4);
+    expect(result.unmatchedBundles).toEqual([]);
+  });
+
+  it('rejects chunks without module identity rather than guessing', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/unknown.js');
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: 'assets/unknown.js', modules: [] }],
+        },
+        dir,
+      ),
+    ).toThrow('no module identity');
+  });
+
+  it('rejects bundle metadata that escapes the build directory', () => {
+    const dir = createTempDir();
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: '../outside.js', modules: ['/workspace/app/a.ts'] }],
+        },
+        dir,
+      ),
+    ).toThrow('escapes build directory');
+  });
+
   it('reads the preserved client manifest from the build root by default', () => {
     const dir = createTempDir();
     const manifest = {
@@ -265,9 +339,24 @@ describe('Manifest-Based Bundle Analyzer', () => {
         name: 'entry',
         isEntry: true,
       },
+      '_react.js': { file: 'assets/react.js', name: 'react' },
+      '_webcontainer.js': { file: 'assets/webcontainer.js', name: 'webcontainer' },
     };
     writeBundle(dir, 'assets/entry.js');
+    writeBundle(dir, 'assets/react.js');
+    writeBundle(dir, 'assets/webcontainer.js');
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+    writeFileSync(
+      join(dir, 'bundle-analysis.json'),
+      JSON.stringify({
+        version: 1,
+        chunks: [
+          { fileName: 'assets/entry.js', modules: ['/workspace/app/entry.client.tsx'] },
+          { fileName: 'assets/react.js', modules: ['/workspace/node_modules/react/index.js'] },
+          { fileName: 'assets/webcontainer.js', modules: ['/workspace/node_modules/@webcontainer/api/index.js'] },
+        ],
+      }),
+    );
     const budgetsFile = join(dir, 'budgets.json');
     writeFileSync(budgetsFile, JSON.stringify(createBudgets()));
     const logger = { log: vi.fn(), error: vi.fn() };
