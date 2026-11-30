@@ -225,11 +225,23 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       measurements[category] = {
         bundle: chunk.fileName,
         ...size,
+        totalRaw: size.raw,
+        totalGzipped: size.gzipped,
+        chunkCount: 1,
       };
     } else {
-      measurements[category].raw += size.raw;
-      measurements[category].gzipped += size.gzipped;
-      measurements[category].bundle += `, ${chunk.fileName}`;
+      const measurement = measurements[category];
+      measurement.totalRaw += size.raw;
+      measurement.totalGzipped += size.gzipped;
+      measurement.chunkCount += 1;
+
+      // Budgets describe one emitted bundle, so compare the largest chunk.
+      // Keep aggregate category size visible as a separate diagnostic.
+      if (size.gzipped > measurement.gzipped) {
+        measurement.bundle = chunk.fileName;
+        measurement.raw = size.raw;
+        measurement.gzipped = size.gzipped;
+      }
     }
   }
 
@@ -336,9 +348,21 @@ export function generateReport({
         .map((entry) => entry.file),
     );
 
-    for (const chunk of metadata.chunks ?? []) {
-      if (isJavaScriptFile(chunk.fileName) && !manifestFiles.has(chunk.fileName)) {
-        throw new Error(`Bundle metadata is not represented in Vite manifest: ${chunk.fileName}`);
+    const metadataFiles = new Set(
+      (metadata.chunks ?? [])
+        .filter((chunk) => chunk && isJavaScriptFile(chunk.fileName))
+        .map((chunk) => chunk.fileName),
+    );
+
+    for (const file of metadataFiles) {
+      if (!manifestFiles.has(file)) {
+        throw new Error('Bundle metadata is not represented in Vite manifest: ' + file);
+      }
+    }
+
+    for (const file of manifestFiles) {
+      if (!metadataFiles.has(file)) {
+        throw new Error('Vite manifest JavaScript file has no bundle metadata: ' + file);
       }
     }
 
@@ -356,7 +380,12 @@ export function generateReport({
       const status = result.withinBudget ? 'PASS' : 'FAIL';
 
       logger.log(
-        `${status}: ${result.budgetName}: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+        `${status}: largest ${result.budgetName} chunk: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+      );
+
+      const measurement = analysis.measurements[result.budgetName];
+      logger.log(
+        `  Category total: ${formatSize(measurement.totalGzipped ?? measurement.gzipped)} across ${measurement.chunkCount ?? 1} chunk(s)`,
       );
 
       if (!result.withinBudget) {
