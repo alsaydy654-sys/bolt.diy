@@ -217,6 +217,13 @@ export default defineConfig((config) => {
               resolve(analysisDir, 'bundle-analysis.json'),
               JSON.stringify({ version: 1, chunks }, null, 2),
             );
+
+            // Preserve the Vite manifest at the documented build/client root.
+            this.emitFile({
+              type: 'asset',
+              fileName: 'manifest.json',
+              source: manifest.source,
+            });
           },
         },
       },
