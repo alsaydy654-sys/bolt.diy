@@ -410,9 +410,10 @@ describe('Manifest-Based Bundle Analyzer', () => {
     writeBundle(dir, 'assets/entry.js');
     writeBundle(dir, 'assets/react.js');
     writeBundle(dir, 'assets/webcontainer.js');
-    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
+    mkdirSync(join(dir, '.vite'), { recursive: true });
+    writeFileSync(join(dir, '.vite', 'manifest.json'), JSON.stringify(manifest));
     writeFileSync(
-      join(dir, 'bundle-analysis.json'),
+      join(dir, '..', 'bundle-analysis.json'),
       JSON.stringify({
         version: 1,
         chunks: [
@@ -426,7 +427,12 @@ describe('Manifest-Based Bundle Analyzer', () => {
     writeFileSync(budgetsFile, JSON.stringify(createBudgets()));
     const logger = { log: vi.fn(), error: vi.fn() };
 
-    const report = generateReport({ buildDir: dir, budgetsFile, logger });
+    const report = generateReport({
+      buildDir: dir,
+      metadataFile: join(dir, '..', 'bundle-analysis.json'),
+      budgetsFile,
+      logger,
+    });
 
     expect(report.error).toBeUndefined();
     expect(report.manifestJavaScriptFiles).toEqual(['assets/entry.js', 'assets/react.js', 'assets/webcontainer.js']);
