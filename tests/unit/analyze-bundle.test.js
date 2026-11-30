@@ -414,7 +414,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
     writeBundle(buildDir, 'assets/react.js');
     writeBundle(buildDir, 'assets/webcontainer.js');
     mkdirSync(join(dir, 'analysis'), { recursive: true });
-    writeFileSync(join(dir, 'analysis', 'manifest.json'), JSON.stringify(manifest));
+    writeFileSync(join(buildDir, 'manifest.json'), JSON.stringify(manifest));
     writeFileSync(
       metadataFile,
       JSON.stringify({
@@ -447,7 +447,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
 
     const report = generateReport({
       buildDir: dir,
-      manifestFile: join(dir, 'analysis', 'manifest.json'),
+      manifestFile: join(dir, 'manifest.json'),
       budgetsFile: join(dir, 'budgets.json'),
       logger,
     });
