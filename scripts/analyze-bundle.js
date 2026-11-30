@@ -179,8 +179,8 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       continue;
     }
 
-    if (!Array.isArray(chunk.modules) || chunk.modules.length === 0) {
-      throw new Error(`Bundle has no module identity: ${chunk.fileName}`);
+    if (!Array.isArray(chunk.modules)) {
+      throw new Error(`Bundle has invalid module metadata: ${chunk.fileName}`);
     }
 
     const filePath = getManifestFilePath(buildDir, chunk.fileName);
@@ -195,9 +195,15 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       throw new Error(`Bundle appears more than once: ${chunk.fileName}`);
     }
 
-    const moduleIds = chunk.modules.map((id) =>
-      String(id).split(String.fromCharCode(92)).join('/'),
-    );
+    const moduleIds = [
+      ...chunk.modules,
+      ...(chunk.facadeModuleId ? [chunk.facadeModuleId] : []),
+    ].map((id) => String(id).split(String.fromCharCode(92)).join('/'));
+
+    if (moduleIds.length === 0) {
+      throw new Error(`Bundle has no module or facade identity: ${chunk.fileName}`);
+    }
+
     const containsWebContainer = moduleIds.some((id) =>
       id.includes('/node_modules/@webcontainer/api/'),
     );
