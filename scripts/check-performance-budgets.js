@@ -90,7 +90,7 @@ export function checkBudget(category, name, actual, budget, unit) {
   };
 }
 
-export function generateReport(results, logger = console) {
+export function generateReport(results, logger: Pick<Console, 'log'> = console) {
   const failures = results.filter((result) => !result.passed);
   const improvements = results.filter((result) => result.passed && result.improvement);
 
@@ -119,9 +119,33 @@ export function generateReport(results, logger = console) {
 
 export function runBudgetCheck(
   metrics,
-  { budgets = loadBudgets(), logger = console } = {},
+  {
+    budgets = loadBudgets(),
+    logger = console,
+  }: {
+    budgets?: ReturnType<typeof loadBudgets>;
+    logger?: Pick<Console, 'log'>;
+  } = {},
 ) {
   const results = [];
+
+  if (
+    !metrics ||
+    typeof metrics !== 'object' ||
+    Array.isArray(metrics) ||
+    Object.keys(metrics).length === 0
+  ) {
+    results.push({
+      passed: false,
+      category: 'metrics',
+      name: '*',
+      actual: null,
+      budget: null,
+      unit: '',
+      message: '❌ metrics: at least one measured category is required',
+    });
+    return generateReport(results, logger);
+  }
 
   Object.entries(metrics).forEach(([category, categoryMetrics]) => {
     if (
