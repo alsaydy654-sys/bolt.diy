@@ -153,7 +153,8 @@ export function runBudgetCheck(
     if (
       !categoryMetrics ||
       typeof categoryMetrics !== 'object' ||
-      Array.isArray(categoryMetrics)
+      Array.isArray(categoryMetrics) ||
+      Object.keys(categoryMetrics).length === 0
     ) {
       results.push({
         passed: false,
@@ -162,7 +163,7 @@ export function runBudgetCheck(
         actual: categoryMetrics,
         budget: null,
         unit: '',
-        message: `❌ ${category}: metrics must be a JSON object`,
+        message: `❌ ${category}: metrics must be a non-empty JSON object`,
       });
       return;
     }
