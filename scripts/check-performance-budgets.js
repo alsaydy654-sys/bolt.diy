@@ -92,7 +92,7 @@ export function checkBudget(category, name, actual, budget, unit) {
 
 /**
  * @param {Array<{passed: boolean, message: string}>} results
- * @param {{log: (...args: any[]) => void}} logger
+ * @param {Pick<Console, 'log'>} [logger=console]
  */
 export function generateReport(results, logger = console) {
   const failures = results.filter((result) => !result.passed);
@@ -123,7 +123,7 @@ export function generateReport(results, logger = console) {
 
 /**
  * @param {Record<string, Record<string, number>>} metrics
- * @param {{budgets?: ReturnType<typeof loadBudgets>, logger?: {log: (...args: any[]) => void}}} options
+ * @param {{budgets?: ReturnType<typeof loadBudgets>, logger?: Pick<Console, 'log'>}} options
  */
 export function runBudgetCheck(
   metrics,
