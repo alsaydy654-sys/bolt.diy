@@ -90,7 +90,11 @@ export function checkBudget(category, name, actual, budget, unit) {
   };
 }
 
-export function generateReport(results, logger: Pick<Console, 'log'> = console) {
+/**
+ * @param {Array<{passed: boolean, message: string}>} results
+ * @param {{log: (...args: any[]) => void}} logger
+ */
+export function generateReport(results, logger = console) {
   const failures = results.filter((result) => !result.passed);
   const improvements = results.filter((result) => result.passed && result.improvement);
 
@@ -117,15 +121,13 @@ export function generateReport(results, logger: Pick<Console, 'log'> = console) 
   return failures.length === 0;
 }
 
+/**
+ * @param {Record<string, Record<string, number>>} metrics
+ * @param {{budgets?: ReturnType<typeof loadBudgets>, logger?: {log: (...args: any[]) => void}}} options
+ */
 export function runBudgetCheck(
   metrics,
-  {
-    budgets = loadBudgets(),
-    logger = console,
-  }: {
-    budgets?: ReturnType<typeof loadBudgets>;
-    logger?: Pick<Console, 'log'>;
-  } = {},
+  { budgets = loadBudgets(), logger = console } = {},
 ) {
   const results = [];
 
