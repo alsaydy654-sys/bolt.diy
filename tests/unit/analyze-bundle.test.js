@@ -305,6 +305,31 @@ describe('Manifest-Based Bundle Analyzer', () => {
     expect(result.unmatchedBundles).toEqual([]);
   });
 
+  it('charges shared WebContainer chunks to both applicable budgets', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/shared.js', 'shared chunk');
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [{
+          fileName: 'assets/shared.js',
+          modules: [
+            '/workspace/node_modules/@webcontainer/api/index.js',
+            '/workspace/node_modules/react/index.js',
+          ],
+        }],
+      },
+      dir,
+    );
+
+    expect(result.measurements['vendor-bundle'].bundle).toBe('assets/shared.js');
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/shared.js');
+    expect(result.measurements['vendor-bundle'].gzipped).toBe(
+      result.measurements['webcontainer-api'].gzipped,
+    );
+  });
+
   it('keeps mixed application and WebContainer chunks in the main budget', () => {
     const dir = createTempDir();
     writeBundle(dir, 'assets/mixed.js', 'mixed chunk');
