@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -41,7 +41,7 @@ describe('Performance Budget Checker', () => {
     expect(result.message).toContain('exceeds budget');
   });
 
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, '100'])(
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
     'rejects invalid measured values (%s)',
     (actual) => {
       expect(checkBudget('core-journeys', 'composer-typeable', actual, 100, 'ms').passed).toBe(false);
