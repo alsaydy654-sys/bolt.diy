@@ -337,8 +337,8 @@ describe('Instruction Count Benchmarks', () => {
     // JIT warm-up; discard this result from measurement.
     mapMessages();
 
-    const samples = [];
-    let result;
+    const samples: number[] = [];
+    let result: ReturnType<typeof mapMessages> = [];
     for (let sample = 0; sample < 7; sample += 1) {
       const start = performance.now();
       result = mapMessages();
