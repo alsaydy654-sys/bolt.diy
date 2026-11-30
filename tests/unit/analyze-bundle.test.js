@@ -264,10 +264,10 @@ describe('Manifest-Based Bundle Analyzer', () => {
 
   it('classifies every output chunk using its actual module IDs', () => {
     const dir = createTempDir();
-    writeBundle(dir, 'assets/entry.js', 'application entry');
-    writeBundle(dir, 'assets/react.js', 'react vendor');
-    writeBundle(dir, 'assets/webcontainer.js', 'webcontainer api');
-    writeBundle(dir, 'assets/route.js', 'application route');
+    writeBundle(dir, 'assets/entry.js', 'x'.repeat(20));
+    writeBundle(dir, 'assets/react.js', 'x'.repeat(10));
+    writeBundle(dir, 'assets/webcontainer.js', 'x'.repeat(15));
+    writeBundle(dir, 'assets/route.js', 'x'.repeat(40));
 
     const result = analyzeBundleMetadata(
       {
@@ -294,8 +294,11 @@ describe('Manifest-Based Bundle Analyzer', () => {
       dir,
     );
 
-    expect(result.measurements['main-bundle'].bundle).toContain('assets/entry.js');
-    expect(result.measurements['main-bundle'].bundle).toContain('assets/route.js');
+    expect(result.measurements['main-bundle'].bundle).toBe('assets/route.js');
+    expect(result.measurements['main-bundle'].chunkCount).toBe(2);
+    expect(result.measurements['main-bundle'].totalGzipped).toBeGreaterThan(
+      result.measurements['main-bundle'].gzipped,
+    );
     expect(result.measurements['vendor-bundle'].bundle).toBe('assets/react.js');
     expect(result.measurements['webcontainer-api'].bundle).toBe('assets/webcontainer.js');
     expect(result.classifiedChunkCount).toBe(4);
@@ -364,7 +367,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
     const report = generateReport({ buildDir: dir, budgetsFile, logger });
 
     expect(report.error).toBeUndefined();
-    expect(report.manifestJavaScriptFiles).toEqual(['assets/entry.js']);
+    expect(report.manifestJavaScriptFiles).toEqual(['assets/entry.js', 'assets/react.js', 'assets/webcontainer.js']);
   });
 
   it('fails when the Vite manifest is missing', () => {
