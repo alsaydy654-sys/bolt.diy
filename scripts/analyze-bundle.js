@@ -311,7 +311,8 @@ export function checkAgainstBudgets(analysis, budgets) {
       };
     }
 
-    const sizeKB = measurement.gzipped / 1024;
+    const measuredBytes = measurement.totalGzipped ?? measurement.gzipped;
+    const sizeKB = measuredBytes / 1024;
 
     return {
       budgetName: name,
@@ -402,7 +403,7 @@ export function generateReport({
       const status = result.withinBudget ? 'PASS' : 'FAIL';
 
       logger.log(
-        `${status}: largest ${result.budgetName} chunk: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+        `${status}: total ${result.budgetName} category: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
       );
 
       const measurement = analysis.measurements[result.budgetName];
