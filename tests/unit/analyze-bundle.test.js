@@ -86,7 +86,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
 
     expect(result.measurements['main-bundle']).not.toBeNull();
     expect(result.measurements['vendor-bundle']).toBeNull();
-    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/mixed.js');
+    expect(result.measurements['webcontainer-api']).toBeNull();
     expect(result.unmatchedBundles).toEqual(['assets/vendor-react.js', 'assets/webcontainer-api.js']);
   });
 
@@ -349,7 +349,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
     );
 
     expect(result.measurements['main-bundle'].bundle).toBe('assets/mixed.js');
-    expect(result.measurements['webcontainer-api']).toBeNull();
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/mixed.js');
   });
 
   it('rejects non-string module identities instead of coercing them', () => {
