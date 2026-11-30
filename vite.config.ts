@@ -185,6 +185,29 @@ export default defineConfig((config) => {
               throw new Error('Expected the generated client Vite manifest at .vite/manifest.json');
             }
 
+            const chunks = Object.values(bundle)
+              .filter((output) => output.type === 'chunk')
+              .map((chunk) => ({
+                fileName: chunk.fileName,
+                name: chunk.name,
+                facadeModuleId: chunk.facadeModuleId,
+                isEntry: chunk.isEntry,
+                isDynamicEntry: chunk.isDynamicEntry,
+                imports: chunk.imports,
+                dynamicImports: chunk.dynamicImports,
+                modules: Object.keys(chunk.modules),
+              }));
+
+            if (chunks.some((chunk) => !chunk.fileName || chunk.modules.length === 0)) {
+              throw new Error('Bundle metadata contains a chunk without file or module identity');
+            }
+
+            this.emitFile({
+              type: 'asset',
+              fileName: 'bundle-analysis.json',
+              source: JSON.stringify({ version: 1, chunks }, null, 2),
+            });
+
             this.emitFile({
               type: 'asset',
               fileName: 'manifest.json',
