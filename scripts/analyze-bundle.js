@@ -155,8 +155,8 @@ export function analyzeManifest(manifest, buildDir) {
 
 /**
  * Classify output chunks using the module IDs recorded by the bundler.
- * A chunk containing WebContainer modules is isolated first; chunks made
- * entirely from node_modules are vendor; all remaining chunks are app code.
+ * Chunks are classified by primary contents. WebContainer-containing chunks
+ * are also charged to the WebContainer budget, including shared chunks.
  */
 export function analyzeBundleMetadata(metadata, buildDir) {
   if (
@@ -190,9 +190,9 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       throw new Error(`Bundle metadata references missing file: ${chunk.fileName}`);
     }
 
-    const previousCategory = assignedFiles.get(chunk.fileName);
+    const previousCategories = assignedFiles.get(chunk.fileName);
 
-    if (previousCategory) {
+    if (previousCategories) {
       throw new Error(`Bundle appears more than once: ${chunk.fileName}`);
     }
 
@@ -227,39 +227,41 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       id.includes('/node_modules/'),
     );
 
-    // A mixed app + WebContainer chunk must count against the app budget;
-    // otherwise app code can disappear from main-bundle measurements.
-    const category =
-      containsWebContainer && containsOnlyDependencies
-        ? 'webcontainer-api'
-        : containsOnlyDependencies
-          ? 'vendor-bundle'
-          : 'main-bundle';
+    // Classify by primary contents. Shared WebContainer chunks are charged
+    // to both relevant budgets so neither app nor WebContainer code is hidden.
+    const primaryCategory = containsOnlyDependencies
+      ? 'vendor-bundle'
+      : 'main-bundle';
+    const categories = containsWebContainer
+      ? [primaryCategory, 'webcontainer-api']
+      : [primaryCategory];
 
     const size = getFileSize(filePath);
-    assignedFiles.set(chunk.fileName, category);
+    assignedFiles.set(chunk.fileName, categories);
     manifestJavaScriptFiles.push(chunk.fileName);
 
-    if (!measurements[category]) {
-      measurements[category] = {
-        bundle: chunk.fileName,
-        ...size,
-        totalRaw: size.raw,
-        totalGzipped: size.gzipped,
-        chunkCount: 1,
-      };
-    } else {
-      const measurement = measurements[category];
-      measurement.totalRaw += size.raw;
-      measurement.totalGzipped += size.gzipped;
-      measurement.chunkCount += 1;
+    for (const category of categories) {
+      if (!measurements[category]) {
+        measurements[category] = {
+          bundle: chunk.fileName,
+          ...size,
+          totalRaw: size.raw,
+          totalGzipped: size.gzipped,
+          chunkCount: 1,
+        };
+      } else {
+        const measurement = measurements[category];
+        measurement.totalRaw += size.raw;
+        measurement.totalGzipped += size.gzipped;
+        measurement.chunkCount += 1;
 
-      // Budgets describe one emitted bundle, so compare the largest chunk.
-      // Keep aggregate category size visible as a separate diagnostic.
-      if (size.gzipped > measurement.gzipped) {
-        measurement.bundle = chunk.fileName;
-        measurement.raw = size.raw;
-        measurement.gzipped = size.gzipped;
+        // Budgets apply to the largest emitted chunk in each category.
+        // Aggregate category size remains visible as a diagnostic.
+        if (size.gzipped > measurement.gzipped) {
+          measurement.bundle = chunk.fileName;
+          measurement.raw = size.raw;
+          measurement.gzipped = size.gzipped;
+        }
       }
     }
   }
