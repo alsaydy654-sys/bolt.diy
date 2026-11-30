@@ -400,7 +400,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
     const dir = createTempDir();
     const buildDir = join(dir, 'client');
     mkdirSync(buildDir, { recursive: true });
-    const metadataFile = join(dir, 'bundle-analysis.json');
+    const metadataFile = join(dir, 'analysis', 'bundle-analysis.json');
     const manifest = {
       'app/entry.client.tsx': {
         file: 'assets/entry.js',
@@ -413,8 +413,8 @@ describe('Manifest-Based Bundle Analyzer', () => {
     writeBundle(buildDir, 'assets/entry.js');
     writeBundle(buildDir, 'assets/react.js');
     writeBundle(buildDir, 'assets/webcontainer.js');
-    mkdirSync(join(buildDir, '.vite'), { recursive: true });
-    writeFileSync(join(buildDir, '.vite', 'manifest.json'), JSON.stringify(manifest));
+    mkdirSync(join(dir, 'analysis'), { recursive: true });
+    writeFileSync(join(dir, 'analysis', 'manifest.json'), JSON.stringify(manifest));
     writeFileSync(
       metadataFile,
       JSON.stringify({
@@ -447,7 +447,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
 
     const report = generateReport({
       buildDir: dir,
-      manifestFile: join(dir, '.vite', 'manifest.json'),
+      manifestFile: join(dir, 'analysis', 'manifest.json'),
       budgetsFile: join(dir, 'budgets.json'),
       logger,
     });
