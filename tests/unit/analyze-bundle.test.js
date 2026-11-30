@@ -314,7 +314,7 @@ describe('Manifest-Based Bundle Analyzer', () => {
         },
         dir,
       ),
-    ).toThrow('no module identity');
+    ).toThrow('no module or facade identity');
   });
 
   it('rejects bundle metadata that escapes the build directory', () => {
