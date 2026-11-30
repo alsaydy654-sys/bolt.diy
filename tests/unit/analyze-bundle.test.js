@@ -305,6 +305,43 @@ describe('Manifest-Based Bundle Analyzer', () => {
     expect(result.unmatchedBundles).toEqual([]);
   });
 
+  it('keeps mixed application and WebContainer chunks in the main budget', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/mixed.js', 'mixed chunk');
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [{
+          fileName: 'assets/mixed.js',
+          modules: [
+            '/workspace/app/routes/home.tsx',
+            '/workspace/node_modules/@webcontainer/api/index.js',
+          ],
+        }],
+      },
+      dir,
+    );
+
+    expect(result.measurements['main-bundle'].bundle).toBe('assets/mixed.js');
+    expect(result.measurements['webcontainer-api']).toBeNull();
+  });
+
+  it('rejects non-string module identities instead of coercing them', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/invalid.js');
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: 'assets/invalid.js', modules: [null] }],
+        },
+        dir,
+      ),
+    ).toThrow('invalid or missing module identity');
+  });
+
   it('rejects chunks without module identity rather than guessing', () => {
     const dir = createTempDir();
     writeBundle(dir, 'assets/unknown.js');
