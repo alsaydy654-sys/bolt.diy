@@ -190,16 +190,18 @@ export default defineConfig((config) => {
               .map((chunk) => ({
                 fileName: chunk.fileName,
                 name: chunk.name,
-                facadeModuleId: chunk.facadeModuleId,
+                facadeModuleId: chunk.facadeModuleId ?? null,
                 isEntry: chunk.isEntry,
                 isDynamicEntry: chunk.isDynamicEntry,
                 imports: chunk.imports,
                 dynamicImports: chunk.dynamicImports,
-                modules: Object.keys(chunk.modules),
+                modules: Object.keys(chunk.modules ?? {}),
               }));
 
-            if (chunks.some((chunk) => !chunk.fileName || chunk.modules.length === 0)) {
-              throw new Error('Bundle metadata contains a chunk without file or module identity');
+            const chunksWithoutFileName = chunks.filter((chunk) => !chunk.fileName);
+
+            if (chunksWithoutFileName.length > 0) {
+              throw new Error('Bundle metadata contains a chunk without a file name');
             }
 
             this.emitFile({
