@@ -171,6 +171,28 @@ export default defineConfig((config) => {
        * package is CommonJS and exposes no named `Buffer` export.
        */
       browserPolyfills(),
+      {
+        name: 'preserve-client-vite-manifest',
+        applyToEnvironment(environment) {
+          return environment.name === 'client';
+        },
+        generateBundle: {
+          order: 'post',
+          handler(_options, bundle) {
+            const manifest = bundle['.vite/manifest.json'];
+
+            if (!manifest || manifest.type !== 'asset') {
+              throw new Error('Expected the generated client Vite manifest at .vite/manifest.json');
+            }
+
+            this.emitFile({
+              type: 'asset',
+              fileName: 'manifest.json',
+              source: manifest.source,
+            });
+          },
+        },
+      },
       config.mode !== 'test' && cloudflare({ viteEnvironment: { name: 'ssr' } }),
       config.mode !== 'test' && reactRouter(),
       UnoCSS(),
