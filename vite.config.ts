@@ -1,6 +1,8 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { reactRouter } from '@react-router/dev/vite';
 import * as dotenv from 'dotenv';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import UnoCSS from 'unocss/vite';
 import { defineConfig, type ViteDevServer } from 'vite';
 import { optimizeCssModules } from 'vite-plugin-optimize-css-modules';
@@ -204,17 +206,13 @@ export default defineConfig((config) => {
               throw new Error('Bundle metadata contains a chunk without a file name');
             }
 
-            this.emitFile({
-              type: 'asset',
-              fileName: 'bundle-analysis.json',
-              source: JSON.stringify({ version: 1, chunks }, null, 2),
-            });
-
-            this.emitFile({
-              type: 'asset',
-              fileName: 'manifest.json',
-              source: manifest.source,
-            });
+            // Keep diagnostic module IDs outside build/client: that directory is public.
+            const analysisPath = resolve(process.cwd(), 'build', 'bundle-analysis.json');
+            mkdirSync(resolve(process.cwd(), 'build'), { recursive: true });
+            writeFileSync(
+              analysisPath,
+              JSON.stringify({ version: 1, chunks }, null, 2),
+            );
           },
         },
       },
