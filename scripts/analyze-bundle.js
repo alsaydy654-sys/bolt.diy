@@ -195,14 +195,21 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       throw new Error(`Bundle appears more than once: ${chunk.fileName}`);
     }
 
-    const moduleIds = [
+    const rawModuleIds = [
       ...chunk.modules,
       ...(chunk.facadeModuleId ? [chunk.facadeModuleId] : []),
-    ].map((id) => String(id).split(String.fromCharCode(92)).join('/'));
+    ];
 
-    if (moduleIds.length === 0) {
-      throw new Error(`Bundle has no module or facade identity: ${chunk.fileName}`);
+    if (
+      rawModuleIds.length === 0 ||
+      rawModuleIds.some((id) => typeof id !== 'string' || id.trim() === '')
+    ) {
+      throw new Error(`Bundle has invalid or missing module identity: ${chunk.fileName}`);
     }
+
+    const moduleIds = rawModuleIds.map((id) =>
+      id.split(String.fromCharCode(92)).join('/'),
+    );
 
     const containsWebContainer = moduleIds.some((id) =>
       id.includes('/node_modules/@webcontainer/api/'),
@@ -211,11 +218,14 @@ export function analyzeBundleMetadata(metadata, buildDir) {
       id.includes('/node_modules/'),
     );
 
-    const category = containsWebContainer
-      ? 'webcontainer-api'
-      : containsOnlyDependencies
-        ? 'vendor-bundle'
-        : 'main-bundle';
+    // A mixed app + WebContainer chunk must count against the app budget;
+    // otherwise app code can disappear from main-bundle measurements.
+    const category =
+      containsWebContainer && containsOnlyDependencies
+        ? 'webcontainer-api'
+        : containsOnlyDependencies
+          ? 'vendor-bundle'
+          : 'main-bundle';
 
     const size = getFileSize(filePath);
     assignedFiles.set(chunk.fileName, category);
