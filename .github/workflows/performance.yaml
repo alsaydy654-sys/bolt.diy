@@ -56,14 +56,18 @@ jobs:
       - name: Diagnose generated Vite manifests
         if: always()
         run: |
-          echo "=== Manifest paths ==="
-          find build -type f -path '*/.vite/manifest.json' -print
-          echo "=== Client .vite directory ==="
-          ls -la build/client/.vite || true
-          echo "=== Server .vite directory ==="
-          ls -la build/server/.vite || true
-          echo "=== Manifest previews ==="
-          find build -type f -path '*/.vite/manifest.json' -exec sh -c 'echo "--- $1"; head -c 2500 "$1"; echo' _ {} \;
+          echo "=== Workspace and build root ==="
+          pwd
+          ls -la
+          ls -la build || true
+          echo "=== Build directories ==="
+          find build -maxdepth 4 -type d -print 2>&1 || true
+          echo "=== Build files (first 120) ==="
+          find build -maxdepth 5 -type f -print 2>&1 | head -n 120 || true
+          echo "=== All manifest candidates outside dependencies ==="
+          find . -path './node_modules' -prune -o -type f -name 'manifest.json' -print 2>&1 | head -n 100 || true
+          echo "=== Build output metadata ==="
+          stat build build/client build/server 2>&1 || true
 
       - name: Analyze bundle sizes
         run: pnpm run perf:analyze
