@@ -206,11 +206,15 @@ export default defineConfig((config) => {
               throw new Error('Bundle metadata contains a chunk without a file name');
             }
 
-            // Keep diagnostic module IDs outside build/client: that directory is public.
-            const analysisPath = resolve(process.cwd(), 'build', 'bundle-analysis.json');
-            mkdirSync(resolve(process.cwd(), 'build'), { recursive: true });
+            // Keep manifests and module IDs outside build/client: that directory is public.
+            const analysisDir = resolve(process.cwd(), 'build', 'analysis');
+            mkdirSync(analysisDir, { recursive: true });
             writeFileSync(
-              analysisPath,
+              resolve(analysisDir, 'manifest.json'),
+              manifest.source,
+            );
+            writeFileSync(
+              resolve(analysisDir, 'bundle-analysis.json'),
               JSON.stringify({ version: 1, chunks }, null, 2),
             );
           },
