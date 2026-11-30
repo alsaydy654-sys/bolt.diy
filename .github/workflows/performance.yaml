@@ -53,6 +53,18 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Diagnose generated Vite manifests
+        if: always()
+        run: |
+          echo "=== Manifest paths ==="
+          find build -type f -path '*/.vite/manifest.json' -print
+          echo "=== Client .vite directory ==="
+          ls -la build/client/.vite || true
+          echo "=== Server .vite directory ==="
+          ls -la build/server/.vite || true
+          echo "=== Manifest previews ==="
+          find build -type f -path '*/.vite/manifest.json' -exec sh -c 'echo "--- $1"; head -c 2500 "$1"; echo' _ {} \;
+
       - name: Analyze bundle sizes
         run: pnpm run perf:analyze
         continue-on-error: true
