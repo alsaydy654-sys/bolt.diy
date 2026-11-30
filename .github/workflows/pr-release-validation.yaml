@@ -8,31 +8,76 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
+  pull-requests: read
+  checks: read
 
 jobs:
   quality-gates:
     name: Quality Gates
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Wait for CI checks
-        uses: lewagon/wait-on-check-action@v1.3.1
+      - name: Wait for required CI checks
+        uses: actions/github-script@v9
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          check-name: 'Test'
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-          running-workflow-name: 'Quality Gates'
-          allowed-conclusions: success,skipped,neutral
+          script: |
+            const required = [
+              'Test',
+              'CodeQL Analysis (javascript)',
+              'CodeQL Analysis (typescript)',
+            ];
+            const ref = context.payload.pull_request.head.sha;
+
+            for (let attempt = 0; attempt < 90; attempt += 1) {
+              const { data } = await github.rest.checks.listForRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref,
+                per_page: 100,
+              });
+
+              const states = required.map((name) => ({
+                name,
+                check: data.check_runs.find((run) => run.name === name),
+              }));
+
+              const failed = states.find(
+                ({ check }) =>
+                  check?.status === 'completed' &&
+                  check.conclusion !== 'success',
+              );
+
+              if (failed) {
+                core.setFailed(
+                  `Required check ${failed.name} concluded ${failed.check.conclusion}`,
+                );
+                return;
+              }
+
+              const pending = states.filter(
+                ({ check }) => !check || check.status !== 'completed',
+              );
+
+              if (pending.length === 0) {
+                return;
+              }
+
+              core.info(
+                `Waiting for required checks: ${pending.map(({ name }) => name).join(', ')}`,
+              );
+              await new Promise((resolve) => setTimeout(resolve, 10000));
+            }
+
+            core.setFailed(
+              'Timed out waiting for all required CI checks to complete successfully',
+            );
 
       - name: Check required status checks
         uses: actions/github-script@v9
-        continue-on-error: true
         with:
           script: |
             const { data: checks } = await github.rest.checks.listForRef({
@@ -41,7 +86,7 @@ jobs:
               ref: context.payload.pull_request.head.sha
             });
 
-            const requiredChecks = ['Test', 'CodeQL Analysis'];
+            const requiredChecks = ['Test', 'CodeQL Analysis (javascript)', 'CodeQL Analysis (typescript)'];
             const optionalChecks = ['Quality Analysis', 'Deploy Preview'];
             const failedChecks = [];
             const passedChecks = [];

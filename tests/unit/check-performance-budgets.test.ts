@@ -93,6 +93,16 @@ describe('Performance Budget Checker', () => {
     expect(runBudgetCheck({}, { budgets: loadBudgets(), logger })).toBe(false);
   });
 
+  it('fails closed for categories with no measured metrics', () => {
+    const logger = { log: vi.fn() };
+    expect(
+      runBudgetCheck(
+        { 'core-journeys': {} },
+        { budgets: loadBudgets(), logger },
+      ),
+    ).toBe(false);
+  });
+
   it('CLI consumes the supplied metrics file instead of example data', () => {
     const dir = mkdtempSync(join(tmpdir(), 'performance-cli-'));
     try {

@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const BUILD_DIR = join(process.cwd(), 'build', 'client');
-const MANIFEST_FILE = join(BUILD_DIR, '.vite', 'manifest.json');
+const MANIFEST_FILE = join(BUILD_DIR, 'manifest.json');
 const BUDGETS_FILE = join(process.cwd(), '.performance-budgets.json');
 
 const REQUIRED_BUDGETS = [
@@ -153,6 +153,132 @@ export function analyzeManifest(manifest, buildDir) {
   };
 }
 
+/**
+ * Classify output chunks using the module IDs recorded by the bundler.
+ * Chunks are classified by primary contents. WebContainer-containing chunks
+ * are also charged to the WebContainer budget, including shared chunks.
+ */
+export function analyzeBundleMetadata(metadata, buildDir) {
+  if (
+    !metadata ||
+    metadata.version !== 1 ||
+    !Array.isArray(metadata.chunks) ||
+    metadata.chunks.length === 0
+  ) {
+    throw new Error('Invalid bundle metadata: expected version 1 with chunks');
+  }
+
+  const measurements = Object.fromEntries(
+    REQUIRED_BUDGETS.map((name) => [name, null]),
+  );
+  const assignedFiles = new Map();
+  const manifestJavaScriptFiles = [];
+  const webcontainerModuleIds = new Set();
+
+  for (const chunk of metadata.chunks) {
+    if (!chunk || !isJavaScriptFile(chunk.fileName)) {
+      continue;
+    }
+
+    if (!Array.isArray(chunk.modules)) {
+      throw new Error(`Bundle has invalid module metadata: ${chunk.fileName}`);
+    }
+
+    const filePath = getManifestFilePath(buildDir, chunk.fileName);
+
+    if (!existsSync(filePath)) {
+      throw new Error(`Bundle metadata references missing file: ${chunk.fileName}`);
+    }
+
+    const previousCategories = assignedFiles.get(chunk.fileName);
+
+    if (previousCategories) {
+      throw new Error(`Bundle appears more than once: ${chunk.fileName}`);
+    }
+
+    const rawModuleIds = [
+      ...chunk.modules,
+      ...(chunk.facadeModuleId ? [chunk.facadeModuleId] : []),
+    ];
+
+    if (
+      rawModuleIds.length === 0 ||
+      rawModuleIds.some((id) => typeof id !== 'string' || id.trim() === '')
+    ) {
+      throw new Error(`Bundle has invalid or missing module identity: ${chunk.fileName}`);
+    }
+
+    const moduleIds = rawModuleIds.map((id) =>
+      id.split(String.fromCharCode(92)).join('/'),
+    );
+
+    for (const id of moduleIds) {
+      if (id.toLowerCase().includes('webcontainer')) {
+        webcontainerModuleIds.add(id);
+      }
+    }
+
+    const containsWebContainer = moduleIds.some(
+      (id) =>
+        id.includes('/node_modules/') &&
+        id.toLowerCase().includes('/@webcontainer/api/'),
+    );
+    const containsOnlyDependencies = moduleIds.every((id) =>
+      id.includes('/node_modules/'),
+    );
+
+    // Classify by primary contents. Shared WebContainer chunks are charged
+    // to both relevant budgets so neither app nor WebContainer code is hidden.
+    const primaryCategory = containsOnlyDependencies
+      ? 'vendor-bundle'
+      : 'main-bundle';
+    const categories = containsWebContainer
+      ? [primaryCategory, 'webcontainer-api']
+      : [primaryCategory];
+
+    const size = getFileSize(filePath);
+    assignedFiles.set(chunk.fileName, categories);
+    manifestJavaScriptFiles.push(chunk.fileName);
+
+    for (const category of categories) {
+      if (!measurements[category]) {
+        measurements[category] = {
+          bundle: chunk.fileName,
+          ...size,
+          totalRaw: size.raw,
+          totalGzipped: size.gzipped,
+          chunkCount: 1,
+        };
+      } else {
+        const measurement = measurements[category];
+        measurement.totalRaw += size.raw;
+        measurement.totalGzipped += size.gzipped;
+        measurement.chunkCount += 1;
+
+        // Budgets apply to the largest emitted chunk in each category.
+        // Aggregate category size remains visible as a diagnostic.
+        if (size.gzipped > measurement.gzipped) {
+          measurement.bundle = chunk.fileName;
+          measurement.raw = size.raw;
+          measurement.gzipped = size.gzipped;
+        }
+      }
+    }
+  }
+
+  if (manifestJavaScriptFiles.length === 0) {
+    throw new Error('Bundle metadata contains no JavaScript chunks');
+  }
+
+  return {
+    measurements,
+    unmatchedBundles: [],
+    manifestJavaScriptFiles,
+    classifiedChunkCount: assignedFiles.size,
+    webcontainerModuleIds: [...webcontainerModuleIds].slice(0, 20),
+  };
+}
+
 export function checkAgainstBudgets(analysis, budgets) {
   const bundleBudgets = budgets?.budgets?.['bundle-size'];
 
@@ -185,6 +311,9 @@ export function checkAgainstBudgets(analysis, budgets) {
       };
     }
 
+    // The budget is a per-emitted-chunk ceiling. Aggregate category bytes
+    // are diagnostic only; lazy-loaded chunks must not be treated as one
+    // initial-download bundle without an entry-graph analysis.
     const sizeKB = measurement.gzipped / 1024;
 
     return {
@@ -215,7 +344,8 @@ export function checkAgainstBudgets(analysis, budgets) {
 
 export function generateReport({
   buildDir = BUILD_DIR,
-  manifestFile = join(buildDir, '.vite', 'manifest.json'),
+  manifestFile = join(buildDir, 'manifest.json'),
+  metadataFile = join(process.cwd(), 'build', 'analysis', 'bundle-analysis.json'),
   budgetsFile = BUDGETS_FILE,
   logger = console,
 } = {}) {
@@ -226,14 +356,42 @@ export function generateReport({
       throw new Error(`Vite manifest not found: ${manifestFile}`);
     }
 
+    if (!existsSync(metadataFile)) {
+      throw new Error(`Bundle metadata not found: ${metadataFile}`);
+    }
+
     if (!existsSync(budgetsFile)) {
       throw new Error(`Performance budgets file not found: ${budgetsFile}`);
     }
 
     const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    const metadata = JSON.parse(readFileSync(metadataFile, 'utf8'));
     const budgets = JSON.parse(readFileSync(budgetsFile, 'utf8'));
+    const manifestFiles = new Set(
+      Object.values(manifest)
+        .filter((entry) => entry && isJavaScriptFile(entry.file))
+        .map((entry) => entry.file),
+    );
 
-    const analysis = analyzeManifest(manifest, buildDir);
+    const metadataFiles = new Set(
+      (metadata.chunks ?? [])
+        .filter((chunk) => chunk && isJavaScriptFile(chunk.fileName))
+        .map((chunk) => chunk.fileName),
+    );
+
+    for (const file of metadataFiles) {
+      if (!manifestFiles.has(file)) {
+        throw new Error('Bundle metadata is not represented in Vite manifest: ' + file);
+      }
+    }
+
+    for (const file of manifestFiles) {
+      if (!metadataFiles.has(file)) {
+        throw new Error('Vite manifest JavaScript file has no bundle metadata: ' + file);
+      }
+    }
+
+    const analysis = analyzeBundleMetadata(metadata, buildDir);
     const compliance = checkAgainstBudgets(analysis, budgets);
 
     logger.log('=== Required Budget Measurements ===');
@@ -247,7 +405,12 @@ export function generateReport({
       const status = result.withinBudget ? 'PASS' : 'FAIL';
 
       logger.log(
-        `${status}: ${result.budgetName}: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+        `${status}: largest ${result.budgetName} chunk: ${formatSize(result.size * 1024)} / ${result.budget} KB`,
+      );
+
+      const measurement = analysis.measurements[result.budgetName];
+      logger.log(
+        `  Category total: ${formatSize(measurement.totalGzipped ?? measurement.gzipped)} across ${measurement.chunkCount ?? 1} chunk(s)`,
       );
 
       if (!result.withinBudget) {
@@ -272,6 +435,10 @@ export function generateReport({
     logger.log(
       `Unclassified files: ${analysis.unmatchedBundles.length}`,
     );
+
+    if (!analysis.measurements['webcontainer-api']) {
+      logger.error('WebContainer module ID diagnostics:', analysis.webcontainerModuleIds);
+    }
 
     if (compliance.success) {
       logger.log('\nAll required bundle budgets were measured and passed.');

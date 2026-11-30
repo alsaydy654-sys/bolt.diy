@@ -5,7 +5,12 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { analyzeManifest, checkAgainstBudgets, generateReport } from '../../scripts/analyze-bundle.js';
+import {
+  analyzeBundleMetadata,
+  analyzeManifest,
+  checkAgainstBudgets,
+  generateReport,
+} from '../../scripts/analyze-bundle.js';
 
 const REQUIRED_BUDGETS = {
   'main-bundle': { budget: 500, unit: 'kb' },
@@ -257,13 +262,192 @@ describe('Manifest-Based Bundle Analyzer', () => {
     expect(result.success).toBe(false);
   });
 
+  it('classifies every output chunk using its actual module IDs', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/entry.js', 'x'.repeat(20));
+    writeBundle(dir, 'assets/react.js', 'x'.repeat(10));
+    writeBundle(dir, 'assets/webcontainer.js', 'x'.repeat(15));
+    writeBundle(dir, 'assets/route.js', 'x'.repeat(40));
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [
+          {
+            fileName: 'assets/entry.js',
+            modules: ['/workspace/app/entry.client.tsx'],
+          },
+          {
+            fileName: 'assets/react.js',
+            modules: ['/workspace/node_modules/react/index.js'],
+          },
+          {
+            fileName: 'assets/webcontainer.js',
+            modules: ['/workspace/node_modules/.pnpm/@webcontainer+api/node_modules/@webcontainer/api/index.js'],
+          },
+          {
+            fileName: 'assets/route.js',
+            modules: ['/workspace/app/routes/home.tsx'],
+          },
+        ],
+      },
+      dir,
+    );
+
+    expect(result.measurements['main-bundle'].bundle).toBe('assets/route.js');
+    expect(result.measurements['main-bundle'].chunkCount).toBe(2);
+    expect(result.measurements['main-bundle'].totalGzipped).toBeGreaterThan(
+      result.measurements['main-bundle'].gzipped,
+    );
+    expect(result.measurements['vendor-bundle'].bundle).toBe('assets/react.js');
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/webcontainer.js');
+    expect(result.classifiedChunkCount).toBe(4);
+    expect(result.unmatchedBundles).toEqual([]);
+  });
+
+  it('charges shared WebContainer chunks to both applicable budgets', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/shared.js', 'shared chunk');
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [{
+          fileName: 'assets/shared.js',
+          modules: [
+            '/workspace/node_modules/@webcontainer/api/index.js',
+            '/workspace/node_modules/react/index.js',
+          ],
+        }],
+      },
+      dir,
+    );
+
+    expect(result.measurements['vendor-bundle'].bundle).toBe('assets/shared.js');
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/shared.js');
+    expect(result.measurements['vendor-bundle'].gzipped).toBe(
+      result.measurements['webcontainer-api'].gzipped,
+    );
+  });
+
+  it('keeps mixed application and WebContainer chunks in the main budget', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/mixed.js', 'mixed chunk');
+
+    const result = analyzeBundleMetadata(
+      {
+        version: 1,
+        chunks: [{
+          fileName: 'assets/mixed.js',
+          modules: [
+            '/workspace/app/routes/home.tsx',
+            '/workspace/node_modules/@webcontainer/api/index.js',
+          ],
+        }],
+      },
+      dir,
+    );
+
+    expect(result.measurements['main-bundle'].bundle).toBe('assets/mixed.js');
+    expect(result.measurements['webcontainer-api'].bundle).toBe('assets/mixed.js');
+  });
+
+  it('rejects non-string module identities instead of coercing them', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/invalid.js');
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: 'assets/invalid.js', modules: [null] }],
+        },
+        dir,
+      ),
+    ).toThrow('invalid or missing module identity');
+  });
+
+  it('rejects chunks without module identity rather than guessing', () => {
+    const dir = createTempDir();
+    writeBundle(dir, 'assets/unknown.js');
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: 'assets/unknown.js', modules: [] }],
+        },
+        dir,
+      ),
+    ).toThrow('invalid or missing module identity');
+  });
+
+  it('rejects bundle metadata that escapes the build directory', () => {
+    const dir = createTempDir();
+
+    expect(() =>
+      analyzeBundleMetadata(
+        {
+          version: 1,
+          chunks: [{ fileName: '../outside.js', modules: ['/workspace/app/a.ts'] }],
+        },
+        dir,
+      ),
+    ).toThrow('escapes build directory');
+  });
+
+  it('reads the preserved client manifest from the build root by default', () => {
+    const dir = createTempDir();
+    const buildDir = join(dir, 'client');
+    mkdirSync(buildDir, { recursive: true });
+    const metadataFile = join(dir, 'analysis', 'bundle-analysis.json');
+    const manifest = {
+      'app/entry.client.tsx': {
+        file: 'assets/entry.js',
+        name: 'entry',
+        isEntry: true,
+      },
+      '_react.js': { file: 'assets/react.js', name: 'react' },
+      '_webcontainer.js': { file: 'assets/webcontainer.js', name: 'webcontainer' },
+    };
+    writeBundle(buildDir, 'assets/entry.js');
+    writeBundle(buildDir, 'assets/react.js');
+    writeBundle(buildDir, 'assets/webcontainer.js');
+    mkdirSync(join(dir, 'analysis'), { recursive: true });
+    writeFileSync(join(buildDir, 'manifest.json'), JSON.stringify(manifest));
+    writeFileSync(
+      metadataFile,
+      JSON.stringify({
+        version: 1,
+        chunks: [
+          { fileName: 'assets/entry.js', modules: ['/workspace/app/entry.client.tsx'] },
+          { fileName: 'assets/react.js', modules: ['/workspace/node_modules/react/index.js'] },
+          { fileName: 'assets/webcontainer.js', modules: ['/workspace/node_modules/@webcontainer/api/index.js'] },
+        ],
+      }),
+    );
+    const budgetsFile = join(dir, 'budgets.json');
+    writeFileSync(budgetsFile, JSON.stringify(createBudgets()));
+    const logger = { log: vi.fn(), error: vi.fn() };
+
+    const report = generateReport({
+      buildDir,
+      metadataFile,
+      budgetsFile,
+      logger,
+    });
+
+    expect(report.error).toBeUndefined();
+    expect(report.manifestJavaScriptFiles).toEqual(['assets/entry.js', 'assets/react.js', 'assets/webcontainer.js']);
+  });
+
   it('fails when the Vite manifest is missing', () => {
     const dir = createTempDir();
     const logger = { log: vi.fn(), error: vi.fn() };
 
     const report = generateReport({
       buildDir: dir,
-      manifestFile: join(dir, '.vite', 'manifest.json'),
+      manifestFile: join(dir, 'manifest.json'),
       budgetsFile: join(dir, 'budgets.json'),
       logger,
     });

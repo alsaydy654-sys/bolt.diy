@@ -90,6 +90,10 @@ export function checkBudget(category, name, actual, budget, unit) {
   };
 }
 
+/**
+ * @param {Array<{passed: boolean, message: string}>} results
+ * @param {Pick<Console, 'log'>} [logger=console]
+ */
 export function generateReport(results, logger = console) {
   const failures = results.filter((result) => !result.passed);
   const improvements = results.filter((result) => result.passed && result.improvement);
@@ -117,17 +121,40 @@ export function generateReport(results, logger = console) {
   return failures.length === 0;
 }
 
+/**
+ * @param {Record<string, Record<string, number>>} metrics
+ * @param {{budgets?: ReturnType<typeof loadBudgets>, logger?: Pick<Console, 'log'>}} options
+ */
 export function runBudgetCheck(
   metrics,
   { budgets = loadBudgets(), logger = console } = {},
 ) {
   const results = [];
 
+  if (
+    !metrics ||
+    typeof metrics !== 'object' ||
+    Array.isArray(metrics) ||
+    Object.keys(metrics).length === 0
+  ) {
+    results.push({
+      passed: false,
+      category: 'metrics',
+      name: '*',
+      actual: null,
+      budget: null,
+      unit: '',
+      message: '❌ metrics: at least one measured category is required',
+    });
+    return generateReport(results, logger);
+  }
+
   Object.entries(metrics).forEach(([category, categoryMetrics]) => {
     if (
       !categoryMetrics ||
       typeof categoryMetrics !== 'object' ||
-      Array.isArray(categoryMetrics)
+      Array.isArray(categoryMetrics) ||
+      Object.keys(categoryMetrics).length === 0
     ) {
       results.push({
         passed: false,
@@ -136,7 +163,7 @@ export function runBudgetCheck(
         actual: categoryMetrics,
         budget: null,
         unit: '',
-        message: `❌ ${category}: metrics must be a JSON object`,
+        message: `❌ ${category}: metrics must be a non-empty JSON object`,
       });
       return;
     }

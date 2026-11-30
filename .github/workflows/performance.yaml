@@ -11,6 +11,9 @@ jobs:
     name: Performance Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout code
@@ -53,9 +56,27 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Verify preserved client manifest
+        run: |
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/client/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
+
+      - name: Verify chunk module metadata
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const path = 'build/analysis/bundle-analysis.json';
+          const metadata = JSON.parse(readFileSync(path, 'utf8'));
+          if (metadata.version !== 1 || !Array.isArray(metadata.chunks) || metadata.chunks.length === 0) {
+            throw new Error('Chunk module metadata is missing or invalid');
+          }
+          if (metadata.chunks.some((chunk) => !chunk.fileName || !Array.isArray(chunk.modules) || (chunk.modules.length === 0 && !chunk.facadeModuleId))) {
+            throw new Error('At least one emitted chunk has neither module IDs nor a facade module identity');
+          }
+          console.log('Verified chunks with module identities:', metadata.chunks.length);
+          NODE
+
       - name: Analyze bundle sizes
         run: pnpm run perf:analyze
-        continue-on-error: true
         id: bundle-analysis
 
       - name: Comment PR with results
@@ -136,6 +157,5 @@ jobs:
       - name: Run Lighthouse CI
         run: |
           pnpm dlx @lhci/cli@0.13.x autorun
-        continue-on-error: true
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}

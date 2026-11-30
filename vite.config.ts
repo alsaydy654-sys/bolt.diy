@@ -1,6 +1,8 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { reactRouter } from '@react-router/dev/vite';
 import * as dotenv from 'dotenv';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import UnoCSS from 'unocss/vite';
 import { defineConfig, type ViteDevServer } from 'vite';
 import { optimizeCssModules } from 'vite-plugin-optimize-css-modules';
@@ -171,6 +173,60 @@ export default defineConfig((config) => {
        * package is CommonJS and exposes no named `Buffer` export.
        */
       browserPolyfills(),
+      {
+        name: 'preserve-client-vite-manifest',
+        applyToEnvironment(environment) {
+          return environment.name === 'client';
+        },
+        generateBundle: {
+          order: 'post',
+          handler(_options, bundle) {
+            const manifest = bundle['.vite/manifest.json'];
+
+            if (!manifest || manifest.type !== 'asset') {
+              throw new Error('Expected the generated client Vite manifest at .vite/manifest.json');
+            }
+
+            const chunks = Object.values(bundle)
+              .filter((output) => output.type === 'chunk')
+              .map((chunk) => ({
+                fileName: chunk.fileName,
+                name: chunk.name,
+                facadeModuleId: chunk.facadeModuleId ?? null,
+                isEntry: chunk.isEntry,
+                isDynamicEntry: chunk.isDynamicEntry,
+                imports: chunk.imports,
+                dynamicImports: chunk.dynamicImports,
+                modules: Object.keys(chunk.modules ?? {}),
+              }));
+
+            const chunksWithoutFileName = chunks.filter((chunk) => !chunk.fileName);
+
+            if (chunksWithoutFileName.length > 0) {
+              throw new Error('Bundle metadata contains a chunk without a file name');
+            }
+
+            // Keep manifests and module IDs outside build/client: that directory is public.
+            const analysisDir = resolve(process.cwd(), 'build', 'analysis');
+            mkdirSync(analysisDir, { recursive: true });
+            writeFileSync(
+              resolve(analysisDir, 'manifest.json'),
+              manifest.source,
+            );
+            writeFileSync(
+              resolve(analysisDir, 'bundle-analysis.json'),
+              JSON.stringify({ version: 1, chunks }, null, 2),
+            );
+
+            // Preserve the Vite manifest at the documented build/client root.
+            this.emitFile({
+              type: 'asset',
+              fileName: 'manifest.json',
+              source: manifest.source,
+            });
+          },
+        },
+      },
       config.mode !== 'test' && cloudflare({ viteEnvironment: { name: 'ssr' } }),
       config.mode !== 'test' && reactRouter(),
       UnoCSS(),
