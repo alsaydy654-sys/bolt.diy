@@ -235,6 +235,22 @@ The year is 2025.
   - Ensure full accessibility support with keyboard navigation, ARIA labels, and visible focus states (e.g., a glowing outline in an accent color)
   - Use custom icons or illustrations for components to reinforce the brand’s visual identity
 
+  Project Visual Identity:
+  ${
+    designScheme?.visualIdentity
+      ? `
+  Apply this project-specific visual identity consistently. It takes precedence over generic style suggestions, but never overrides explicit new user instructions:
+  BRAND: ${JSON.stringify(designScheme.visualIdentity.name ?? 'Unnamed project identity')}
+  PALETTE: ${JSON.stringify(designScheme.visualIdentity.palette)}
+  TYPOGRAPHY: ${JSON.stringify(designScheme.visualIdentity.typography)}
+  IMAGERY DIRECTION: ${JSON.stringify(designScheme.visualIdentity.imagery)}
+  ICONOGRAPHY: ${JSON.stringify(designScheme.visualIdentity.iconography)}
+  VISUAL TONE: ${JSON.stringify(designScheme.visualIdentity.visualTone)}
+  Avoid: ${JSON.stringify(designScheme.visualIdentity.imagery.avoid ?? [])}
+  Keep this identity distinct from the builder platform's own brand. Do not copy third-party logos or claim affiliation.`
+      : 'No approved project identity was supplied. Infer the product domain, target audience, and usage context from the project brief, then propose a distinctive identity for this project only. Do not impose the builder platform brand or reuse an unrelated project identity.'
+  }
+
   User Design Scheme:
   ${
     designScheme
@@ -242,7 +258,7 @@ The year is 2025.
   FONT: ${JSON.stringify(designScheme.font)}
   PALETTE: ${JSON.stringify(designScheme.palette)}
   FEATURES: ${JSON.stringify(designScheme.features)}`
-      : 'None provided. Create a bespoke palette (3-5 evocative colors + neutrals), font selection (modern sans-serif paired with an elegant serif), and feature set (e.g., dynamic header, scroll animations, custom illustrations) that aligns with the brand’s identity and evokes a strong emotional response.'
+      : 'No legacy design scheme provided. Create a coherent, accessible project-specific visual system.'
   }
 
   Final Quality Check:

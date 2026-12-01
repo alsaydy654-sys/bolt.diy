@@ -1,4 +1,14 @@
+export interface ProjectBrandIdentity {
+  name?: string;
+  palette: Record<string, string>;
+  typography: { display: string; body: string; scale?: Record<string, string> };
+  imagery: { direction: string; avoid?: string[] };
+  iconography: string;
+  visualTone: string[];
+}
+
 export interface DesignScheme {
+  visualIdentity?: ProjectBrandIdentity;
   palette: { [key: string]: string }; // Changed from string[] to object
   features: string[];
   font: string[];

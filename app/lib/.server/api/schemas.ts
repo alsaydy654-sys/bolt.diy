@@ -114,7 +114,17 @@ const fileMapSchema = z
     message: `at most ${REQUEST_LIMITS.MAX_FILES} files`,
   });
 
+const projectBrandIdentitySchema = z.looseObject({
+  name: z.string().min(1).max(120).optional(),
+  palette: z.record(z.string().max(64), z.string().max(64)).refine((palette) => Object.keys(palette).length >= 3 && Object.keys(palette).length <= 16),
+  typography: z.looseObject({ display: z.string().min(1).max(120), body: z.string().min(1).max(120), scale: z.record(z.string().max(64), z.string().max(64)).optional() }),
+  imagery: z.looseObject({ direction: z.string().min(1).max(500), avoid: z.array(z.string().min(1).max(160)).max(32).optional() }),
+  iconography: z.string().min(1).max(240),
+  visualTone: z.array(z.string().min(1).max(80)).min(1).max(12),
+});
+
 const designSchemeSchema = z.looseObject({
+  visualIdentity: projectBrandIdentitySchema.optional(),
   palette: z.record(z.string().max(64), z.string().max(64)),
   features: z.array(z.string().max(64)).max(64),
   font: z.array(z.string().max(64)).max(64),
