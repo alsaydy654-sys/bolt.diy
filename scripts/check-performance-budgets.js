@@ -122,10 +122,16 @@ export function runBudgetCheck(
   { budgets = loadBudgets(), logger = console } = {},
 ) {
   const results = [];
+
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
+    logger.log('❌ Metrics input must be a non-empty JSON object.');
+    return false;
+  }
+
   const metricCategories = Object.entries(metrics);
 
   if (metricCategories.length === 0) {
-    logger.error('No performance metrics were supplied; refusing to pass an empty report.');
+    logger.log('❌ No performance metrics were supplied; refusing to pass an empty report.');
     return false;
   }
 
