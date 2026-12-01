@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://our-ai-bulldozer.local/schemas/performance-metrics.schema.json",
+  "title": "Verified Performance Metrics Artifact",
+  "description": "A provenance-bearing artifact for measured performance metrics. This schema validates structure, not measurement truth; producers must document how each value was collected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "artifactType", "run", "environment", "metrics"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "artifactType": { "const": "verified-performance-metrics" },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gitSha", "startedAt", "completedAt", "runId"],
+      "properties": {
+        "gitSha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "runId": { "type": "string", "minLength": 1 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "runtime", "platform"],
+      "properties": {
+        "kind": { "enum": ["browser", "node", "lighthouse", "bundle-analysis"] },
+        "runtime": { "type": "string", "minLength": 1 },
+        "platform": { "type": "string", "minLength": 1 },
+        "deviceProfile": { "type": "string" },
+        "browser": { "type": "string" }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "value", "unit", "source", "measuredAt"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "value": { "type": "number", "minimum": 0 },
+          "unit": { "enum": ["ms", "bytes", "count", "score", "percent"] },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "collector", "method"],
+            "properties": {
+              "kind": { "enum": ["web-vitals", "lighthouse", "browser-performance-api", "bundle-manifest", "node-performance-api"] },
+              "collector": { "type": "string", "minLength": 1 },
+              "method": { "type": "string", "minLength": 12 },
+              "url": { "type": "string", "format": "uri" }
+            }
+          },
+          "measuredAt": { "type": "string", "format": "date-time" },
+          "sampleCount": { "type": "integer", "minimum": 1 },
+          "statistic": { "enum": ["single", "min", "max", "mean", "median", "p75", "p95"] }
+        }
+      }
+    }
+  }
+}
