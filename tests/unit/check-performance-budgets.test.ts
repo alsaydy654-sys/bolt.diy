@@ -79,6 +79,32 @@ describe('Performance Budget Checker', () => {
     }
   });
 
+  it('fails closed when the metrics object is empty', () => {
+    const logger = { log: vi.fn() };
+    expect(runBudgetCheck({}, { budgets: loadBudgets(), logger })).toBe(false);
+    expect(logger.log).toHaveBeenCalledWith(
+      '❌ No performance metrics were supplied; refusing to pass an empty report.',
+    );
+  });
+
+  it.each([null, [], 'invalid'])('rejects non-object metrics input (%s)', (metrics) => {
+    const logger = { log: vi.fn() };
+    expect(runBudgetCheck(metrics, { budgets: loadBudgets(), logger })).toBe(false);
+    expect(logger.log).toHaveBeenCalledWith(
+      '❌ Metrics input must be a non-empty JSON object.',
+    );
+  });
+
+  it('fails closed when a metrics category is empty', () => {
+    const logger = { log: vi.fn() };
+    expect(
+      runBudgetCheck(
+        { 'core-journeys': {} },
+        { budgets: loadBudgets(), logger },
+      ),
+    ).toBe(false);
+  });
+
   it('fails when a metric has no matching budget', () => {
     const logger = { log: vi.fn() };
     const result = runBudgetCheck(

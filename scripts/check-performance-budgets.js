@@ -123,7 +123,19 @@ export function runBudgetCheck(
 ) {
   const results = [];
 
-  Object.entries(metrics).forEach(([category, categoryMetrics]) => {
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
+    logger.log('❌ Metrics input must be a non-empty JSON object.');
+    return false;
+  }
+
+  const metricCategories = Object.entries(metrics);
+
+  if (metricCategories.length === 0) {
+    logger.log('❌ No performance metrics were supplied; refusing to pass an empty report.');
+    return false;
+  }
+
+  metricCategories.forEach(([category, categoryMetrics]) => {
     if (
       !categoryMetrics ||
       typeof categoryMetrics !== 'object' ||
@@ -141,7 +153,22 @@ export function runBudgetCheck(
       return;
     }
 
-    Object.entries(categoryMetrics).forEach(([name, actual]) => {
+    const categoryEntries = Object.entries(categoryMetrics);
+
+    if (categoryEntries.length === 0) {
+      results.push({
+        passed: false,
+        category,
+        name: '*',
+        actual: categoryMetrics,
+        budget: null,
+        unit: '',
+        message: `❌ ${category}: category contains no performance metrics`,
+      });
+      return;
+    }
+
+    categoryEntries.forEach(([name, actual]) => {
       const budgetEntry = budgets.budgets?.[category]?.[name];
 
       if (!budgetEntry) {
