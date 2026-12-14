@@ -41,6 +41,7 @@ if (!import.meta.env.SSR) {
         if (typeof performance !== 'undefined') {
           performance.mark('webcontainer:boot-resolved');
         }
+
         webcontainerContext.loaded = true;
 
         const { workbenchStore } = await import('~/lib/stores/workbench');
