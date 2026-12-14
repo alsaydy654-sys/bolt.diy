@@ -5,6 +5,7 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const EXPECTED_RUNS = 3;
 export const REPORTS_DIR = resolve(process.cwd(), '.lighthouseci');
@@ -77,7 +78,7 @@ export function writeMetricsArtifact({
   outputFile = OUTPUT_FILE,
 } = {}) {
   const metrics = collectLighthouseMetrics(readLighthouseReports(reportsDir));
-  writeFileSync(outputFile, `${JSON.stringify(metrics, null, 2)}\\n`, 'utf8');
+  writeFileSync(outputFile, `${JSON.stringify(metrics, null, 2)}\n`, 'utf8');
   return metrics;
 }
 
@@ -92,6 +93,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${resolve(process.argv[1])}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main();
 }
