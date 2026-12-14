@@ -29,7 +29,9 @@ export function loadMetrics(metricsPath) {
       parsed.schemaVersion !== 1 ||
       parsed.source !== 'lighthouse-ci' ||
       !Number.isInteger(parsed.runCount) ||
-      parsed.runCount <= 0 ||
+      parsed.runCount !== 3 ||
+      typeof parsed.generatedAt !== 'string' ||
+      !Number.isFinite(Date.parse(parsed.generatedAt)) ||
       !parsed.metrics ||
       typeof parsed.metrics !== 'object' ||
       Array.isArray(parsed.metrics)
