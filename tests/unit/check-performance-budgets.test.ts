@@ -68,6 +68,26 @@ describe('Performance Budget Checker', () => {
     expect(config.budgets['core-journeys']['composer-typeable'].budget).toBe(100);
   });
 
+  it('loads and validates versioned Lighthouse metrics artifacts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'performance-artifact-'));
+    try {
+      const file = join(dir, 'metrics.json');
+      writeFileSync(file, JSON.stringify({
+        schemaVersion: 1,
+        source: 'lighthouse-ci',
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        runCount: 3,
+        metrics: { 'web-vitals': { lcp: 1800, cls: 0.03 } },
+      }));
+      expect(loadMetrics(file)).toEqual({ 'web-vitals': { lcp: 1800, cls: 0.03 } });
+
+      writeFileSync(file, JSON.stringify({ schemaVersion: 2, source: 'lighthouse-ci', runCount: 3, metrics: {} }));
+      expect(() => loadMetrics(file)).toThrow('unsupported or invalid schema');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('loads metrics from the exact supplied JSON file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'performance-metrics-'));
     try {
