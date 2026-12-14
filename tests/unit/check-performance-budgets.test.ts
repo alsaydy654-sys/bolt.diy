@@ -88,6 +88,22 @@ describe('Performance Budget Checker', () => {
     }
   });
 
+  it('rejects unsupported artifact versions and missing provenance', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'performance-artifact-invalid-'));
+    try {
+      const file = join(dir, 'metrics.json');
+      writeFileSync(file, JSON.stringify({
+        schemaVersion: 1,
+        source: 'lighthouse-ci',
+        runCount: 3,
+        metrics: { 'web-vitals': { lcp: 1000, cls: 0.01 } },
+      }));
+      expect(() => loadMetrics(file)).toThrow('unsupported or invalid schema');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('loads metrics from the exact supplied JSON file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'performance-metrics-'));
     try {
