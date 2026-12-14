@@ -167,7 +167,8 @@ jobs:
         with:
           name: raw-lighthouse-reports
           path: .lighthouseci/lhr-*.json
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
 
       - name: Produce measured performance metrics
