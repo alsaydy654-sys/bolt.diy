@@ -47,6 +47,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test performance metrics pipeline
+        run: pnpm exec vitest --run tests/unit/collect-lighthouse-metrics.test.ts tests/unit/check-performance-budgets.test.ts
+
       - name: Run performance tests
         run: pnpm run perf:test
         continue-on-error: true
