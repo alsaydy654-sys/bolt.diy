@@ -1,6 +1,7 @@
 name: Performance Budgets
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, master]
   push:
@@ -159,6 +160,14 @@ jobs:
 
       - name: Produce measured performance metrics
         run: pnpm run perf:metrics
+
+      - name: Preserve measured metrics artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: measured-performance-metrics
+          path: .lighthouseci/performance-metrics.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Enforce measured performance budgets
         run: pnpm run perf:check -- .lighthouseci/performance-metrics.json
