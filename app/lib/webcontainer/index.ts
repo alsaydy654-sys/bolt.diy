@@ -19,10 +19,18 @@ export let webcontainer: Promise<WebContainer> = new Promise(() => {
 });
 
 if (!import.meta.env.SSR) {
+  if (typeof performance !== 'undefined') {
+    performance.mark('webcontainer:module-initialized');
+  }
+
   webcontainer =
     import.meta.hot?.data.webcontainer ??
     Promise.resolve()
       .then(() => {
+        if (typeof performance !== 'undefined') {
+          performance.mark('webcontainer:boot-start');
+        }
+
         return WebContainer.boot({
           coep: 'credentialless',
           workdirName: WORK_DIR_NAME,
@@ -30,6 +38,10 @@ if (!import.meta.env.SSR) {
         });
       })
       .then(async (webcontainer) => {
+        if (typeof performance !== 'undefined') {
+          performance.mark('webcontainer:boot-resolved');
+        }
+
         webcontainerContext.loaded = true;
 
         const { workbenchStore } = await import('~/lib/stores/workbench');
@@ -37,6 +49,10 @@ if (!import.meta.env.SSR) {
         const response = await fetch('/inspector-script.js');
         const inspectorScript = await response.text();
         await webcontainer.setPreviewScript(inspectorScript);
+
+        if (typeof performance !== 'undefined') {
+          performance.mark('webcontainer:ready');
+        }
 
         // Listen for preview errors
         webcontainer.on('preview-message', (message) => {

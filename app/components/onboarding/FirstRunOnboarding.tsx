@@ -49,6 +49,10 @@ export function FirstRunOnboarding() {
     let active = true;
 
     const checkFirstRun = async () => {
+      if (typeof performance !== 'undefined') {
+        performance.mark('onboarding:check-start');
+      }
+
       if (localStorage.getItem(COMPLETED_KEY)) {
         return;
       }
@@ -66,8 +70,17 @@ export function FirstRunOnboarding() {
         );
 
         const db = await openDatabase();
+
+        if (typeof performance !== 'undefined') {
+          performance.mark('onboarding:database-open');
+        }
+
         const existingChats = db ? await getAll(db) : [];
         db?.close();
+
+        if (typeof performance !== 'undefined') {
+          performance.mark('onboarding:chat-history-read');
+        }
 
         if (!active) {
           return;
@@ -76,6 +89,10 @@ export function FirstRunOnboarding() {
         if (hasExistingSetup || existingChats.length > 0) {
           localStorage.setItem(COMPLETED_KEY, 'true');
           return;
+        }
+
+        if (typeof performance !== 'undefined') {
+          performance.mark('onboarding:dialog-requested');
         }
 
         setOpen(true);
@@ -95,6 +112,10 @@ export function FirstRunOnboarding() {
   }, []);
 
   useEffect(() => {
+    if (open && typeof performance !== 'undefined') {
+      performance.mark('onboarding:dialog-open-state');
+    }
+
     if (open && !mcpInitialized) {
       void initializeMcp();
     }

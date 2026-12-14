@@ -22,6 +22,26 @@ export function loadMetrics(metricsPath) {
     throw new Error('Metrics file must contain a JSON object');
   }
 
+  // Versioned artifacts carry provenance; raw metric maps remain supported
+  // for existing callers that provide their own verified measurements.
+  if ('schemaVersion' in parsed || 'source' in parsed || 'metrics' in parsed) {
+    if (
+      parsed.schemaVersion !== 1 ||
+      parsed.source !== 'lighthouse-ci' ||
+      !Number.isInteger(parsed.runCount) ||
+      parsed.runCount !== 3 ||
+      typeof parsed.generatedAt !== 'string' ||
+      !Number.isFinite(Date.parse(parsed.generatedAt)) ||
+      !parsed.metrics ||
+      typeof parsed.metrics !== 'object' ||
+      Array.isArray(parsed.metrics)
+    ) {
+      throw new Error('Metrics artifact has an unsupported or invalid schema');
+    }
+
+    return parsed.metrics;
+  }
+
   return parsed;
 }
 
@@ -90,6 +110,10 @@ export function checkBudget(category, name, actual, budget, unit) {
   };
 }
 
+/**
+ * @param {Array<{passed: boolean, message: string}>} results
+ * @param {Pick<Console, 'log'>} [logger=console]
+ */
 export function generateReport(results, logger = console) {
   const failures = results.filter((result) => !result.passed);
   const improvements = results.filter((result) => result.passed && result.improvement);
@@ -117,17 +141,40 @@ export function generateReport(results, logger = console) {
   return failures.length === 0;
 }
 
+/**
+ * @param {Record<string, Record<string, number>>} metrics
+ * @param {{budgets?: ReturnType<typeof loadBudgets>, logger?: Pick<Console, 'log'>}} options
+ */
 export function runBudgetCheck(
   metrics,
   { budgets = loadBudgets(), logger = console } = {},
 ) {
   const results = [];
 
+  if (
+    !metrics ||
+    typeof metrics !== 'object' ||
+    Array.isArray(metrics) ||
+    Object.keys(metrics).length === 0
+  ) {
+    results.push({
+      passed: false,
+      category: 'metrics',
+      name: '*',
+      actual: null,
+      budget: null,
+      unit: '',
+      message: '❌ metrics: at least one measured category is required',
+    });
+    return generateReport(results, logger);
+  }
+
   Object.entries(metrics).forEach(([category, categoryMetrics]) => {
     if (
       !categoryMetrics ||
       typeof categoryMetrics !== 'object' ||
-      Array.isArray(categoryMetrics)
+      Array.isArray(categoryMetrics) ||
+      Object.keys(categoryMetrics).length === 0
     ) {
       results.push({
         passed: false,
@@ -136,7 +183,7 @@ export function runBudgetCheck(
         actual: categoryMetrics,
         budget: null,
         unit: '',
-        message: `❌ ${category}: metrics must be a JSON object`,
+        message: `❌ ${category}: metrics must be a non-empty JSON object`,
       });
       return;
     }

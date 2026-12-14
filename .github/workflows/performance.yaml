@@ -1,6 +1,7 @@
 name: Performance Budgets
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, master]
   push:
@@ -11,6 +12,9 @@ jobs:
     name: Performance Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
 
     steps:
       - name: Checkout code
@@ -43,6 +47,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Test performance metrics pipeline
+        run: pnpm exec vitest --run tests/unit/collect-lighthouse-metrics.test.ts tests/unit/check-performance-budgets.test.ts
+
       - name: Run performance tests
         run: pnpm run perf:test
         continue-on-error: true
@@ -53,9 +60,27 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Verify preserved client manifest
+        run: |
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const path = 'build/client/manifest.json'; const manifest = JSON.parse(readFileSync(path, 'utf8')); if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || Object.keys(manifest).length === 0) throw new Error('Client manifest is missing or empty'); console.log('Verified client manifest entries:', Object.keys(manifest).length);"
+
+      - name: Verify chunk module metadata
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const path = 'build/analysis/bundle-analysis.json';
+          const metadata = JSON.parse(readFileSync(path, 'utf8'));
+          if (metadata.version !== 1 || !Array.isArray(metadata.chunks) || metadata.chunks.length === 0) {
+            throw new Error('Chunk module metadata is missing or invalid');
+          }
+          if (metadata.chunks.some((chunk) => !chunk.fileName || !Array.isArray(chunk.modules) || (chunk.modules.length === 0 && !chunk.facadeModuleId))) {
+            throw new Error('At least one emitted chunk has neither module IDs nor a facade module identity');
+          }
+          console.log('Verified chunks with module identities:', metadata.chunks.length);
+          NODE
+
       - name: Analyze bundle sizes
         run: pnpm run perf:analyze
-        continue-on-error: true
         id: bundle-analysis
 
       - name: Comment PR with results
@@ -133,9 +158,37 @@ jobs:
         env:
           NODE_ENV: production
 
-      - name: Run Lighthouse CI
-        run: |
-          pnpm dlx @lhci/cli@0.13.x autorun
-        continue-on-error: true
+      - name: Collect Lighthouse reports
+        run: pnpm dlx @lhci/cli@0.13.x collect
+
+      - name: Preserve raw Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-lighthouse-reports
+          path: .lighthouseci/lhr-*.json
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Produce measured performance metrics
+        run: pnpm run perf:metrics
+
+      - name: Preserve measured metrics artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: measured-performance-metrics
+          path: .lighthouseci/performance-metrics.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enforce measured performance budgets
+        run: node scripts/check-performance-budgets.js .lighthouseci/performance-metrics.json
+
+      - name: Assert Lighthouse CI
+        run: pnpm dlx @lhci/cli@0.13.x assert
+
+      - name: Upload Lighthouse reports
+        run: pnpm dlx @lhci/cli@0.13.x upload
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}

@@ -225,6 +225,10 @@ User hovers over link
               └─────────┘ └─────────┘
 ```
 
+### Measured CI metrics
+
+The Lighthouse CI job collects three production-build browser runs and writes the raw Lighthouse JSON reports to `.lighthouseci/`. The metrics producer uses the median of those runs for the measured Largest Contentful Paint (LCP, milliseconds) and Cumulative Layout Shift (CLS, score), then writes the versioned `.lighthouseci/performance-metrics.json` artifact. CI preserves that evidence as a 14-day workflow artifact, and the existing budget checker enforces only those two metrics. This pipeline does not claim to measure field-only metrics such as Interaction to Next Paint (INP), nor application journeys that require authenticated user actions; those remain separate instrumentation work.
+
 ## Optimization Decision Tree
 
 ```

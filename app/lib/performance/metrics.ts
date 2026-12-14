@@ -302,6 +302,7 @@ export function observeWebVitals() {
   const lcpObserver = new PerformanceObserver((list) => {
     const entries = list.getEntries();
     const lastEntry = entries[entries.length - 1];
+    performance.mark(`web-vitals:lcp-entry-${Math.round(lastEntry.startTime)}ms`);
     performanceMonitor.recordMetric('web-vitals:lcp', lastEntry.startTime);
   });
 
