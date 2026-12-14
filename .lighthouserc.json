@@ -3,6 +3,8 @@
     "collect": {
       "url": ["http://localhost:5173/"],
       "startServerCommand": "pnpm run start",
+      "startServerReadyPattern": "Local",
+      "startServerReadyTimeout": 30000,
       "numberOfRuns": 3
     },
     "assert": {

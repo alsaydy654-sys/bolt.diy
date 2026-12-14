@@ -39,10 +39,10 @@ jobs:
       - name: Setup pnpm cache
         uses: actions/cache@v4
         with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          path: \${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: \${{ runner.os }}-pnpm-store-\${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+            \${{ runner.os }}-pnpm-store-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -92,30 +92,30 @@ jobs:
             const fs = require('fs');
 
 
-            let comment = '## 📊 Performance Report\n\n';
+            let comment = '## 📊 Performance Report\\n\\n';
 
 
             // Add performance test results
-            comment += '### Performance Tests\n';
-            if ('${{ steps.perf-tests.outcome }}' === 'success') {
-              comment += '✅ All performance tests passed\n\n';
+            comment += '### Performance Tests\\n';
+            if ('\${{ steps.perf-tests.outcome }}' === 'success') {
+              comment += '✅ All performance tests passed\\n\\n';
             } else {
-              comment += '⚠️ Some performance tests failed - review the logs\n\n';
+              comment += '⚠️ Some performance tests failed - review the logs\\n\\n';
             }
 
 
             // Add bundle analysis
-            comment += '### Bundle Analysis\n';
-            if ('${{ steps.bundle-analysis.outcome }}' === 'success') {
-              comment += '✅ All required bundle measurements completed and passed their budgets\n\n';
+            comment += '### Bundle Analysis\\n';
+            if ('\${{ steps.bundle-analysis.outcome }}' === 'success') {
+              comment += '✅ All required bundle measurements completed and passed their budgets\\n\\n';
             } else {
-              comment += '❌ Bundle analysis failed: measurements may be missing, bundles unclassified, or budgets exceeded. Review the logs.\n\n';
+              comment += '❌ Bundle analysis failed: measurements may be missing, bundles unclassified, or budgets exceeded. Review the logs.\\n\\n';
             }
 
 
-            comment += '### Quick Links\n';
-            comment += '- [Performance Documentation](../blob/main/docs/PERFORMANCE_OPTIMIZATION.md)\n';
-            comment += '- [Performance Budgets](../blob/main/.performance-budgets.json)\n';
+            comment += '### Quick Links\\n';
+            comment += '- [Performance Documentation](../blob/main/docs/PERFORMANCE_OPTIMIZATION.md)\\n';
+            comment += '- [Performance Budgets](../blob/main/.performance-budgets.json)\\n';
 
 
             await github.rest.issues.createComment({
@@ -173,7 +173,7 @@ jobs:
           retention-days: 14
 
       - name: Enforce measured performance budgets
-        run: pnpm run perf:check -- .lighthouseci/performance-metrics.json
+        run: node scripts/check-performance-budgets.js .lighthouseci/performance-metrics.json
 
       - name: Assert Lighthouse CI
         run: pnpm dlx @lhci/cli@0.13.x assert
@@ -181,4 +181,4 @@ jobs:
       - name: Upload Lighthouse reports
         run: pnpm dlx @lhci/cli@0.13.x upload
         env:
-          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+          LHCI_GITHUB_APP_TOKEN: \${{ secrets.LHCI_GITHUB_APP_TOKEN }}
