@@ -73,13 +73,23 @@ export function readLighthouseReports(reportsDir = REPORTS_DIR) {
   });
 }
 
+export function createMetricsArtifact(reports, generatedAt = new Date().toISOString()) {
+  return {
+    schemaVersion: 1,
+    source: 'lighthouse-ci',
+    generatedAt,
+    runCount: EXPECTED_RUNS,
+    metrics: collectLighthouseMetrics(reports),
+  };
+}
+
 export function writeMetricsArtifact({
   reportsDir = REPORTS_DIR,
   outputFile = OUTPUT_FILE,
 } = {}) {
-  const metrics = collectLighthouseMetrics(readLighthouseReports(reportsDir));
-  writeFileSync(outputFile, `${JSON.stringify(metrics, null, 2)}\n`, 'utf8');
-  return metrics;
+  const artifact = createMetricsArtifact(readLighthouseReports(reportsDir));
+  writeFileSync(outputFile, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8');
+  return artifact;
 }
 
 function main() {
