@@ -154,8 +154,19 @@ jobs:
         env:
           NODE_ENV: production
 
-      - name: Run Lighthouse CI
-        run: |
-          pnpm dlx @lhci/cli@0.13.x autorun
+      - name: Collect Lighthouse reports
+        run: pnpm dlx @lhci/cli@0.13.x collect
+
+      - name: Produce measured performance metrics
+        run: pnpm run perf:metrics
+
+      - name: Enforce measured performance budgets
+        run: pnpm run perf:check -- .lighthouseci/performance-metrics.json
+
+      - name: Assert Lighthouse CI
+        run: pnpm dlx @lhci/cli@0.13.x assert
+
+      - name: Upload Lighthouse reports
+        run: pnpm dlx @lhci/cli@0.13.x upload
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
