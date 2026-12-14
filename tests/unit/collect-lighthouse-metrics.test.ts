@@ -37,7 +37,7 @@ describe('Lighthouse metrics producer', () => {
     try {
       for (let index = 0; index < 3; index += 1) {
         writeFileSync(
-          join(directory, \`lhr-\${index}.json\`),
+          join(directory, `lhr-${index}.json`),
           JSON.stringify(report(1200 + index * 100, 0.01 + index * 0.01)),
         );
       }
