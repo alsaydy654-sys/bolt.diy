@@ -94,6 +94,7 @@ export function FirstRunOnboarding() {
         if (typeof performance !== 'undefined') {
           performance.mark('onboarding:dialog-requested');
         }
+
         setOpen(true);
       } catch (err) {
         console.error('Could not check first-run setup state:', err);
