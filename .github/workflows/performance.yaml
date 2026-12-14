@@ -161,6 +161,15 @@ jobs:
       - name: Collect Lighthouse reports
         run: pnpm dlx @lhci/cli@0.13.x collect
 
+      - name: Preserve raw Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-lighthouse-reports
+          path: .lighthouseci/lhr-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Produce measured performance metrics
         run: pnpm run perf:metrics
 
