@@ -22,6 +22,24 @@ export function loadMetrics(metricsPath) {
     throw new Error('Metrics file must contain a JSON object');
   }
 
+  // Versioned artifacts carry provenance; raw metric maps remain supported
+  // for existing callers that provide their own verified measurements.
+  if ('schemaVersion' in parsed || 'source' in parsed || 'metrics' in parsed) {
+    if (
+      parsed.schemaVersion !== 1 ||
+      parsed.source !== 'lighthouse-ci' ||
+      !Number.isInteger(parsed.runCount) ||
+      parsed.runCount <= 0 ||
+      !parsed.metrics ||
+      typeof parsed.metrics !== 'object' ||
+      Array.isArray(parsed.metrics)
+    ) {
+      throw new Error('Metrics artifact has an unsupported or invalid schema');
+    }
+
+    return parsed.metrics;
+  }
+
   return parsed;
 }
 
